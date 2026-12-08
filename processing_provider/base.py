@@ -29,6 +29,11 @@ class QehtAlgorithm(QgsProcessingAlgorithm):
     def createInstance(self):
         return type(self)()
 
+    def helpUrl(self):
+        """The tool's section of the user guide installed with the plugin (works offline)."""
+        from .guide import guide_url
+        return guide_url(self.name())
+
     # -- helpers ----------------------------------------------------
 
     def raster_path(self, parameters, name, context):

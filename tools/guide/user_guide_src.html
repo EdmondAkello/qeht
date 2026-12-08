@@ -165,12 +165,16 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <a href="#package"><span>28</span>What the package holds</a>
   <a href="#relink"><span>29</span>Editing crossings: renumber and relink</a>
   <a href="#automation"><span>30</span>Batch, Modeler and scripts</a>
-  <div class="part-title">Part G — Technical reference</div>
-  <a href="#methods"><span>31</span>Methods and equations</a>
-  <a href="#validation"><span>32</span>Validation</a>
-  <a href="#limits"><span>33</span>Known limitations</a>
-  <a href="#qc"><span>34</span>Quality-control checklist</a>
-  <a href="#trouble"><span>35</span>Troubleshooting</a>
+  <div class="part-title">Part G — Review and sign-off</div>
+  <a href="#register"><span>31</span>Review register and crossing sheets</a>
+  <a href="#sensitivity"><span>32</span>Crossing sensitivity table</a>
+  <a href="#depressions"><span>33</span>Review fill depressions</a>
+  <div class="part-title">Part H — Technical reference</div>
+  <a href="#methods"><span>34</span>Methods and equations</a>
+  <a href="#validation"><span>35</span>Validation</a>
+  <a href="#limits"><span>36</span>Known limitations</a>
+  <a href="#qc"><span>37</span>Quality-control checklist</a>
+  <a href="#trouble"><span>38</span>Troubleshooting</a>
   <div class="part-title">Appendices</div>
   <a href="#app-params"><span>A</span>Parameter reference</a>
   <a href="#app-fields"><span>B</span>Field dictionary</a>
@@ -184,7 +188,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <div class="card"><h4>Road drainage</h4><p>Crossing candidates with chainage, embankment burning, the ground profile, a coverage check that proposes missing crossings, channel sections, floodplain width, mapped-river check.</p></div>
   <div class="card"><h4>Design inputs</h4><p>Soil texture and USLE K from any soil source, curve numbers and Rational C, rainfall zones, five time-of-concentration methods side by side, land-cover scenarios.</p></div>
   <div class="card"><h4>Erosion</h4><p>SPI, TWI, LS and RUSLE with source-tagged factors, severity classes, erosion along the road and a side-drain siltation indicator.</p></div>
-  <div class="card"><h4>Uncertainty and QA</h4><p>Flat-method sensitivity per crossing, DEM-error Monte Carlo ranges of area and Tc, undeclared-NoData and resampling audits, provenance in every output.</p></div>
+  <div class="card"><h4>Uncertainty and review</h4><p>Flat-method and DEM-error checks per crossing, a sensitivity table, a review register with one sign-off sheet per crossing, DEM audits (NoData, resampling, vertical precision) and provenance in every output.</p></div>
   <div class="card"><h4>Delivery</h4><p>One-click pipeline into one folder: layers, tables, an HTML run report, KMZ for Google Earth, an XLSX workbook and a self-describing GeoPackage.</p></div>
 </div>
 <p><b>Rules the plugin keeps.</b> No engineering value ships as a default when it is not known: a land-cover proxy is labelled <span class="tag proxy">PROXY</span>, a relation used outside its origin is labelled <span class="tag est">ESTIMATE</span>, and both labels travel into every table, report and package. Where a design method needs a choice (which slope, which Tc method, which flat method), QEHT reports the alternatives and records which was used; it does not choose for you.</p>
@@ -194,10 +198,10 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p class="part-intro">Install the plugin, prepare a DEM it can trust and the optional inputs, and meet the demonstration site used throughout this guide.</p>
 
 <h2 id="overview"><span class="sec">1</span>Overview</h2>
-<p>QEHT is a QGIS Processing provider. Its tools appear in the Processing Toolbox under <b>Engineering Hydrology</b> and behave like any other Processing algorithm: they validate their inputs, run in batch mode, chain in the Graphical Modeler, log to the history and can be called from Python with <code>processing.run()</code>.</p>
+<p>QEHT is a QGIS Processing provider. Its tools appear in the Processing Toolbox under <b>Engineering Hydrology</b> and behave like any other Processing algorithm: they validate their inputs, run in batch mode, chain in the Graphical Modeler, log to the history and can be called from Python with <code>processing.run()</code>. The main tools are also under <span class="kbd">Raster → QEHT Engineering Hydrology</span> and on the Raster toolbar: the QEHT button opens the pipeline, and its arrow lists the others.</p>
 <figure>
   <img src="figures/map_overview.png" alt="Demonstration site">
-  <figcaption><b>Figure 1.</b> The demonstration site after one pipeline run: 22 km of road with 20 existing crossings (blue) and 15 proposed ones (orange), their catchments and longest flow paths, and streams of at least 0.5 km² drawn by Strahler order over the relief quicklook. The road crosses the slopes of a volcano, runs 2.5 km beside a main valley and ends on the flat bed of an old lake.</figcaption>
+  <figcaption><b>Figure 1.</b> The demonstration site after one pipeline run: 22 km of road with 20 input crossings (blue) and 15 crossings proposed by QEHT (orange), their catchments and longest flow paths, and streams of at least 0.5 km² drawn by Strahler order over the relief quicklook. The road crosses the slopes of a volcano, runs 2.5 km beside a main valley and ends on the flat bed of an old lake.</figcaption>
 </figure>
 <table>
   <thead><tr><th style="width:24%">Toolbox group</th><th>Tools</th></tr></thead>
@@ -207,6 +211,8 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
     <tr><td>Soils and erosion</td><td>Soil, rainfall and runoff parameters for catchments · Erosion indices and RUSLE soil loss · Sample erosion along alignment</td></tr>
     <tr><td>Interoperability</td><td>Build design hydrology package · Renumber and relink exchange package</td></tr>
     <tr><td>Workflow</td><td>Run hydrology pipeline (one click) · Run report from a design hydrology package · Export package to KMZ / XLSX</td></tr>
+    <tr><td>Review</td><td>Review register and crossing sheets · Crossing sensitivity table · Review fill depressions</td></tr>
+    <tr><td>Help</td><td>User guide (open)</td></tr>
   </tbody>
 </table>
 <h3>A typical workflow</h3>
@@ -214,7 +220,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <li><b>Prepare the DEM</b>: one product, projected in metres, resampled bilinearly, NoData declared (section 3 and 10).</li>
   <li><b>Run the pipeline</b> with the DEM and the road centreline, and stop after the crossing candidates (section 5).</li>
   <li><b>Review the candidates</b>: accept, reject, move or add crossings; then run again with the reviewed layer (section 6).</li>
-  <li><b>Read the run report</b>: DEM checks, flat-sensitive crossings, coverage findings, uncertainty ranges and warnings (section 8).</li>
+  <li><b>Work through the review register</b>: every finding of the run, with a suggested check, and one sign-off sheet per crossing (section 31). The run report summarises the high and medium findings (section 8).</li>
   <li><b>Adopt or delete proposed crossings</b> and relink the package if you edited it (section 29).</li>
   <li><b>Take the numbers into design</b>: the characteristics table, the Tc table and the XLSX workbook, with the slope and Tc method you use stated in the design report.</li>
 </ol>
@@ -228,6 +234,13 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 </ol>
 <h3>From a ZIP file</h3>
 <p>Use <span class="kbd">Plugins → Manage and Install Plugins → Install from ZIP</span> with <code>qeht-{{VERSION}}.zip</code>. The zip holds one folder, <code>qeht</code>; keep that name, because the plugin imports <code>qeht.core</code>.</p>
+<h3>Opening this guide</h3>
+<p>The guide is installed with the plugin and opens in your browser without an internet connection. Three ways in:</p>
+<ul>
+  <li>the <b>Help</b> button at the bottom of any QEHT tool's dialog, which opens the guide at that tool's section;</li>
+  <li><span class="kbd">Raster → QEHT Engineering Hydrology → User Guide</span>, or the guide button on the Raster toolbar;</li>
+  <li><b>User guide (open)</b> in the toolbox's <i>Help</i> group.</li>
+</ul>
 <div class="note"><b>Requirements</b>QGIS 3.34 or later, including QGIS 4 (Qt6), on Windows, macOS or Linux. Nothing else: no SAGA, GRASS, WhiteboxTools, TauDEM or pip packages. Matplotlib, which QGIS ships on most installs, is used only for the KMZ legend and the optional profile charts.</div>
 <h3>Memory</h3>
 <p>QEHT holds the whole grid in memory. Every tool estimates its peak before it runs and warns when the estimate approaches the free RAM. As a guide, the routing steps need about 50–170 bytes per cell: a 4,000 × 4,000 DEM (16 million cells) needs 1–3 GB. For a national mosaic, clip to the road's contributing area first (section 20).</p>
@@ -312,12 +325,14 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
     <tr><td>Erosion indices and RUSLE</td><td class="num">on</td><td>Without R, K or C the erosion step gives terrain indices and LS-only classes.</td></tr>
     <tr><td>Drainage coverage check</td><td class="num">on</td><td>Proposes crossings for sags and uncovered streams (section 17).</td></tr>
     <tr><td>DEM uncertainty at crossings</td><td class="num">off</td><td>Monte Carlo; needs a vertical error preset or value (section 21).</td></tr>
+    <tr><td>Crossing sensitivity table</td><td class="num">on</td><td>Each crossing's area and flow path under the other flat method, half and twice the snap radius and the stream threshold (section 32). Routes the DEM once more.</td></tr>
+    <tr><td>Review: fill depression depths (advanced)</td><td class="num">0.5 / 1.0 m</td><td>Fills at least 0.5 m deep are listed; fills at least 1 m deep at or near the road are flagged (section 33).</td></tr>
     <tr><td>Quicklooks, KMZ and XLSX</td><td class="num">on</td><td>Viewing without a GIS (sections 7 and 9).</td></tr>
     <tr><td>Keep the design hydrology package</td><td class="num">off</td><td>The self-describing GeoPackage of Part F. The stand-alone outputs are the same either way.</td></tr>
   </tbody>
 </table>
 <h3>What runs, in order</h3>
-<p>Prepare DEM (optional) → clip to the contributing area (optional) → DEM checks → fill → D8 → accumulation → streams → crossing candidates (with a road) → burn and route again (optional) → erosion indices and RUSLE → crossings, catchments and flow paths with the soil, runoff, rainfall, scenario and erosion blocks → coverage check and proposed crossings → floodplain width → channel sections → mapped-drainage check → DEM uncertainty (optional) → time of concentration → side-drain siltation → quicklooks → flat-method check → tables, report and exports.</p>
+<p>Prepare DEM (optional) → clip to the contributing area (optional) → DEM checks → fill → D8 → accumulation → streams → crossing candidates (with a road) → burn and route again (optional) → erosion indices and RUSLE → crossings, catchments and flow paths with the soil, runoff, rainfall, scenario and erosion blocks → coverage check and proposed crossings → floodplain width → channel sections → mapped-drainage check → DEM uncertainty (optional) → time of concentration → side-drain siltation → quicklooks → flat-method check → crossing sensitivity → fill depressions → review register and crossing sheets → tables, report and exports.</p>
 <p>The log lists every step with its warnings. Read it once: warnings about the DEM, flat-sensitive crossings and inputs outside a method's range are repeated in the run report, but the log also shows the memory estimate and the time per step.</p>
 
 <h2 id="review"><span class="sec">6</span>Reviewing crossings and running again</h2>
@@ -327,6 +342,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <li>Open the candidates over imagery or survey. Set <code>status</code> to <code>accepted</code> or <code>rejected</code>; move a point onto the culvert; add points where there is a structure QEHT missed. Candidates you leave as <code>candidate</code> are ignored when any is accepted; when none is accepted, the recommended ones (<code>recommended = 1</code>) are used.</li>
   <li>Run again with <b>Re-run from settings</b> = the first run's <code>settings.json</code>, <b>Crossings</b> = the edited layer and <b>Run = Full run</b>. Every other parameter comes from the settings file; a new output folder overrides the old one.</li>
 </ol>
+<div class="note"><b>Input crossings and structures on site</b>A crossing's <code>status</code> says where it came from: <code>existing</code> means it was an input of the run (your pour point or an accepted candidate), and <code>proposed</code> means the coverage check found it. Neither says whether a culvert or bridge is on the ground. Record that in two columns of the candidates layer (or any pour-point layer): <code>on_site</code> = <i>yes</i> or <i>no</i>, and <code>site_ref</code> = the inventory or culvert number. The package carries them as <code>structure_on_site</code> (<i>yes</i>, <i>no</i> or <i>unknown</i>; QEHT never guesses) and <code>structure_ref</code>, and the crossing sheets, KMZ cards and workbook show them. Build design hydrology package can also read them from fields with other names.</div>
 <p>A candidate you move by more than two cells is snapped from its new position, and its chainage is taken from the road, exactly like a point you add. A candidate you leave in place keeps the outlet cell QEHT found for it.</p>
 <div class="tip"><b>Your own pour points</b>Any point layer works as <i>Crossings</i>: surveyed culvert positions, a structure inventory, points digitised from imagery. The pipeline numbers them X001, X002 … along the chainage (downstream first without a road). To keep your own numbering as <code>outlet_uid</code>, run <b>Build design hydrology package</b> with <i>ID attribute</i> set (Part F). Points are snapped to the nearest stream cell within 5 cells; check <code>snap_dist_m</code> in the crossings layer for points that moved far.</div>
 
@@ -334,11 +350,11 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <table>
   <thead><tr><th style="width:18%">Folder</th><th>Contents</th></tr></thead>
   <tbody>
-    <tr><td><code>layers/</code></td><td>crossings, catchments, flow paths, streams (reaches with Strahler order), crossing candidates, parallel reaches, coverage findings, sag points, flat stretches, the alignment profile and the road (one GeoPackage each)</td></tr>
+    <tr><td><code>layers/</code></td><td>crossings, catchments, flow paths, streams (reaches with Strahler order), crossing candidates, parallel reaches, coverage findings, sag points, flat stretches, the alignment profile, the road and the fill depressions (one GeoPackage each)</td></tr>
     <tr><td><code>rasters/</code></td><td>filled DEM, flow direction (D8 codes), flow accumulation, streams, Strahler order, <code>erosion/</code> (indices, RUSLE, classes and <code>erosion_run.json</code>); <code>dem_input.tif</code> when a NoData value was declared</td></tr>
-    <tr><td><code>tables/</code></td><td><code>catchment_characteristics.csv</code> (one row per crossing), <code>time_of_concentration.csv</code> and one CSV per layer, including the run metadata and the field dictionary</td></tr>
+    <tr><td><code>tables/</code></td><td><code>catchment_characteristics.csv</code> (one row per crossing), <code>time_of_concentration.csv</code>, <code>review_register.csv</code>, <code>crossing_sensitivity.csv</code> and one CSV per layer, including the run metadata and the field dictionary</td></tr>
     <tr><td><code>quicklooks/</code></td><td>PNG, world file and legend JSON of the relief, flow accumulation and erosion rasters, at most 4,096 px</td></tr>
-    <tr><td><code>report/</code></td><td><code>run_report.html</code></td></tr>
+    <tr><td><code>report/</code></td><td><code>run_report.html</code> and <code>crossing_sheets.html</code> (one review page per crossing)</td></tr>
     <tr><td><code>exports/</code></td><td><code>design_hydrology.kmz</code> and <code>design_hydrology.xlsx</code></td></tr>
     <tr><td><code>package/</code></td><td><code>design_hydrology.gpkg</code>, when <i>Keep the design hydrology package</i> is ticked</td></tr>
     <tr><td><code>settings.json</code></td><td>every parameter of the run, for an exact re-run</td></tr>
@@ -359,6 +375,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p>The sections that follow are, in order:</p>
 <ul>
   <li><b>Crossing schedule</b>: one row per crossing with chainage, area, flow-path length, 10–85 slope, catchment slope, curve number, rain zone, rainfall and the flat check.</li>
+  <li><b>Review register</b>: the number of findings by severity and the high and medium findings themselves (section 31).</li>
   <li><b>DEM checks</b>: the NoData and resampling audits, the flat-method check (section 11) and channel sections of low quality.</li>
   <li><b>DEM uncertainty</b>, <b>Land-cover scenario</b>, <b>Check against mapped drainage</b>, <b>Time of concentration</b> and <b>Drainage coverage along the road</b>, when those blocks ran.</li>
   <li><b>Inputs and provenance</b>: the DEM path and SHA-256, the QEHT version, every dataset and lookup, and the labels of proxies and estimates.</li>
@@ -371,8 +388,8 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 
 <h2 id="exports"><span class="sec">9</span>KMZ and XLSX exports</h2>
 <p><b>Export package to KMZ / XLSX</b> (Workflow), and the pipeline by default, write two files for people without a GIS. Both writers are pure Python.</p>
-<p><b>KMZ for Google Earth.</b> Coordinates are transformed to WGS 84. Existing crossings are blue and proposed ones orange; each has a card with its location and chainage, catchment area, slopes, elevations, soil, curve number, rain zone, Tc by every method with its validity, the channel section and the erosion values. Catchments are translucent polygons, the road carries kilometre posts, and coverage findings, channel sections, side-drain siltation reaches and the relief quicklook are separate folders that can be switched on.</p>
-<p><b>XLSX workbook.</b> Five sheets: <i>Catchment characteristics</i>, <i>Time of concentration</i>, <i>Coverage findings</i>, <i>Run metadata</i> and <i>Field dictionary</i>. The characteristics sheet runs in design order (identification, area, flow path, elevations, the four slopes, segments, channel slopes, Tc, CN and C, rainfall, soil, widths, flags), with units in row 2 and panes frozen at B3. Every column is always written, so the layout is fixed; the column order is one list in <code>core/report/xlsx_layout.py</code> and can be matched to a house workbook.</p>
+<p><b>KMZ for Google Earth.</b> Coordinates are transformed to WGS 84. Input crossings are blue and those proposed by QEHT orange; each has a card with its location and chainage, whether a structure is recorded on site, catchment area, slopes, elevations, soil, curve number, rain zone, Tc by every method with its validity, the channel section and the erosion values. Catchments are translucent polygons, the road carries kilometre posts, and coverage findings, channel sections, side-drain siltation reaches and the relief quicklook are separate folders that can be switched on.</p>
+<p><b>XLSX workbook.</b> The sheets are <i>Catchment characteristics</i>, <i>Time of concentration</i>, <i>Coverage findings</i>, <i>Review register</i> and <i>Sensitivity</i> (when the pipeline wrote them), <i>Run metadata</i> and <i>Field dictionary</i>. The characteristics sheet runs in design order (identification, area, flow path, elevations, the four slopes, segments, channel slopes, Tc, CN and C, rainfall, soil, widths, flags), with units in row 2 and panes frozen at B3. Every column is always written, so the layout is fixed; the column order is one list in <code>core/report/xlsx_layout.py</code> and can be matched to a house workbook.</p>
 
 <!-- ============================== PART C ============================== -->
 <h1 class="part"><span class="num">Part C</span>Terrain and drainage</h1>
@@ -388,12 +405,16 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <li><b>Mosaic.</b> The tiles in <i>DEM raster(s)</i> become one virtual mosaic. They must be one product in one CRS.</li>
   <li><b>Clip.</b> To <i>Clip to polygons</i> or <i>Clip to extent</i>, widened by the <i>Clip buffer</i> (2,000 m), so catchments that start outside the area of interest are not cut.</li>
   <li><b>Reproject.</b> <i>Target CRS</i> = <i>Auto</i> picks the WGS 84 / UTM zone of the extent centre anywhere on Earth (UPS beyond 84° N and 80° S; the Norway and Svalbard zone exceptions apply). Or choose any projected CRS, such as a national grid. <i>Resampling</i> is bilinear (recommended) or cubic; nearest neighbour is not offered. The <i>Cell size</i> defaults to the native cell converted to metres.</li>
-  <li><b>Audit.</b> The input and the output are checked for undeclared NoData and repeated rows and columns. Repeats in the input mean the damage is upstream.</li>
+  <li><b>Audit.</b> The input and the output are checked for undeclared NoData, repeated rows and columns, and exactly tied neighbours on sloping ground (the sign of nearest-neighbour reprojection onto a rotated grid). Problems in the input mean the damage is upstream. The vertical precision is checked too (below).</li>
   <li><b>Record.</b> The output is float32 with NoData −9999. The DEM source and the preparation record are written into the GeoTIFF tags, and the package reads them into its metadata. The optional JSON log records the inputs, CRS, cell size, resampling, both audits and an estimate of the native grid.</li>
 </ol>
 
+<h3>Vertical precision</h3>
+<p>Many global DEMs store elevations in whole metres (ALOS AW3D30, SRTM), even in a floating-point file. On low relief, a whole-metre step turns gentle slopes into flats and ties, and the flat method then decides the drainage. QEHT reads the storage step <i>q</i> and the mean steepest drop per cell, and reports their ratio. Gyasi-Agyei et al. (1995) proposed that a ratio above 1 is adequate for drainage-network extraction; Walker and Willgoose (1999) found that condition necessary but not sufficient. QEHT warns below 1 and adds a caution below 10. Prepare DEM, Fill, D8 flow direction and the pipeline all run this check; a continuous DEM (FABDEM, or any DEM after bilinear resampling) is not assessed.</p>
+<div class="tip"><b>After a precision warning</b>Prefer a floating-point product of the same area if there is one, and read the flat-method check and the sensitivity table for every crossing on low relief.</div>
+
 <h2 id="routing"><span class="sec">11</span>Fill, flow direction and flats</h2>
-<h3>Fill depressions</h3>
+<h3 id="tool-fill">Fill depressions</h3>
 <p>Closed depressions are filled by priority flood (Barnes, Lehman and Mulla 2014). Most are DEM noise; some are real (a crater, a quarry, a pond behind an embankment).</p>
 <figure class="dlg">
   <img src="figures/dlg_fill.png" alt="Fill depressions dialog">
@@ -403,7 +424,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <li><b>Minimum slope across filled surfaces</b> (0): leave at 0 for a classic fill. 0.0001 adds a small gradient across filled flats so that routing has a direction, which largely removes the flat-method question.</li>
   <li><b>Fill depth (QA)</b>: an optional raster of how much each cell was raised. A long, deep fill along a road is an embankment the DEM treats as a dam: burn the crossings (section 15) rather than accept the pond.</li>
 </ul>
-<h3>D8 flow direction</h3>
+<h3 id="tool-d8">D8 flow direction</h3>
 <p>Each cell drains to the neighbour of steepest descent, drop divided by distance (the diagonal distance for diagonal neighbours). Ties are broken by a fixed order (S, W, N, E, then the diagonals), so the result is deterministic. Directions are written in the standard D8 codes (E = 1, SE = 2, S = 4, SW = 8, W = 16, NW = 32, N = 64, NE = 128; 0 = sink or edge outlet), so a grid from another GIS can be used in QEHT's accumulation and catchment tools, and the reverse.</p>
 <h3>Flats: the one choice that changes catchments</h3>
 <p>After filling, flat areas have no downhill neighbour, and the flat method decides where they drain:</p>
@@ -417,6 +438,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 </figure>
 <p>On 80 random 15 km areas across Kenya, each on ALOS AW3D30 and FABDEM, Barnes agreed best with the independent TauDEM (stream F1 0.969 against 0.948 for toward-lower; 0.870 against 0.733 on whole-metre flats), which is why it is the default. <code>BENCHMARK.md</code> in the repository has the design and the tables.</p>
 <div class="warn"><b>Check flat-sensitive crossings</b>Catchment and flow path characteristics, the package and the pipeline route every crossing under both methods and flag <code>flat_sensitive = 1</code> where the area differs by more than 10 %. A flagged catchment is decided by flats or ties, not terrain: check it against a map, imagery or the site before using it.</div>
+<p>Three more fields describe how far flat routing reaches into each crossing. <code>flat_moved = 1</code> means the channel itself moves: one method has a stream within one cell of the outlet and the other has none, so the crossing's position depends on the flat method, not only its area. <code>flat_area_ratio</code> is the toward-lower area over the Barnes area. <code>flat_catch_share_pct</code> and <code>flat_lfp_share_pct</code> are the shares of the catchment and of its longest flow path on cells whose direction the flat method chose; a high share means the catchment's shape owes more to flat routing than to the terrain.</p>
 
 <h2 id="streams"><span class="sec">12</span>Accumulation and streams</h2>
 <p><b>Flow accumulation</b> counts the cells upstream of each cell (a ridge cell reads 0, the standard D8 convention), or their area, or a weight raster. It is a single topological pass with no recursion, so it runs on any grid that fits in memory. Cells in a cycle, which a valid drainage tree never has, are reported rather than dropped.</p>
@@ -444,6 +466,8 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p>Both catchment slopes are commonly called "catchment slope" and they are not interchangeable: on the validation catchments they differ by a factor of 1.2 to 4.5. The 10–85 slope leaves out the flat bottom 10 % and the steep top 15 % of the path; <code>lfp_L10_m</code>, <code>lfp_L85_m</code>, <code>lfp_z10_m</code> and <code>lfp_z85_m</code> let you check it by hand. <b>State in the design report which slope you used.</b></p>
 <h3>Flow-path segments and shape</h3>
 <p>The longest flow path is split at the channel head, the first cell that reaches the stream threshold: <code>lfp_overland_m</code> and <code>lfp_channel_m</code> with their slopes (they add up to <code>lfp_length_m</code>), and the overland part as sheet flow up to a cap (100 m) plus shallow concentrated flow. These are the inputs of the Kerby and TR-55 segment methods. Shape and network indices (perimeter, form factor, elongation and circularity ratios, drainage density, stream frequency, highest Strahler order) are given for information.</p>
+<h3>Truncated catchments</h3>
+<p>A catchment that reaches the edge of the DEM, or a NoData area, away from its outlet may continue beyond the data, so its area is a lower bound. Such catchments get <code>truncated = 1</code> and the number of edge cells in <code>truncated_cells</code> (the outlet's own 3 × 3 cells are ignored), and the register lists each one as a high finding. Extend the DEM upstream and run again. A road near a national border on a country-clipped DEM is the usual case.</p>
 <div class="note"><b>Raw DEM for elevations</b>Routing uses the conditioned DEM; reported elevations and slopes come from the raw one, or heights inside filled depressions read as the fill surface. Give the <i>Raw DEM</i> to Catchment characteristics; the package and the pipeline always use it.</div>
 
 <!-- ============================== PART D ============================== -->
@@ -501,7 +525,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <img src="figures/map_lakebed.png" alt="Coverage findings on the lake bed">
   <figcaption><b>Figure 15.</b> On the lake bed the check finds six flat stretches totalling 4.2 km, where sheet flow needs relief culverts. The catchments here are long strips decided by the flat method, and the parallel streams are typical of flats in a whole-metre DEM.</figcaption>
 </figure>
-<p><b>Adopting proposed crossings.</b> Set a proposed crossing's <code>status</code> to <code>existing</code> to adopt it, delete those you do not want, then run <b>Renumber and relink</b> (section 29): adopted crossings join the X sequence, those still proposed keep the P prefix.</p>
+<p><b>Adopting proposed crossings.</b> Set a proposed crossing's <code>status</code> to <code>existing</code> (an input crossing) to adopt it, delete those you do not want, then run <b>Renumber and relink</b> (section 29): adopted crossings join the X sequence, those still proposed keep the P prefix.</p>
 
 <h2 id="sections"><span class="sec">18</span>Channel sections and floodplain width</h2>
 <h3>Channel section downstream of each crossing</h3>
@@ -552,12 +576,12 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <figcaption><b>Figure 18.</b> DEM uncertainty at crossings, on the crossings of the demonstration run with the AW3D30 preset.</figcaption>
 </figure>
 <p><b>Vertical error, with no default.</b> AW3D30: 4.4 m, the RMSE of the JAXA validation (Tadono et al. 2016). FABDEM: 2.5 m, an <span class="tag est">ESTIMATE</span> from the mean absolute errors of Hawker et al. (2022), 1.1 m built-up to 2.9 m forest. Or your own value.</p>
-<p>Per crossing the run gives P10, P50, P90 and the coefficient of variation of each value (<code>unc_*</code>), the share of runs where the outlet lost its stream (<code>unc_lost_pct</code>) and the share where the area moved by more than 25 % (<code>unc_switch_pct</code>), the sign of a catchment that switches between crossings. For the three largest crossings the run is repeated at 0.5 × and 2 × the correlation length. A crossing is not assessed when the unperturbed DEM has no stream within the snap radius, or when the snap reaches another channel (the snapped area differs by more than 25 % from the crossing's own): proposed sag crossings below the stream threshold are the usual case.</p>
+<p>Per crossing the run gives P10, P50, P90 and the coefficient of variation of each value (<code>unc_*</code>), the share of runs where the outlet lost its stream (<code>unc_lost_pct</code>) and the share where the area moved by more than 25 % (<code>unc_switch_pct</code>), the sign of a catchment that switches between crossings. With <i>correlation-length sensitivity</i> switched on (off by default), the run is repeated at 0.5 × and 2 × the correlation length for the three largest crossings, which adds 2 × N realisations. A crossing is not assessed when the unperturbed DEM has no stream within the snap radius, or when the snap reaches another channel (the snapped area differs by more than 25 % from the crossing's own): proposed sag crossings below the stream threshold are the usual case.</p>
 <figure>
   <img src="figures/chart_uncertainty.png" alt="DEM uncertainty">
-  <figcaption><b>Figure 19.</b> Area ranges at the existing crossings, 30 realisations with σ = 4.4 m. Crossings on steep, well-defined valleys (X008, X009, X014) barely move. In the valley beside the road X006 and X007 can capture the main stream, and on the lake bed every catchment switches in about half the runs: their design areas are a choice the DEM cannot make.</figcaption>
+  <figcaption><b>Figure 19.</b> Area ranges at the input crossings, 30 realisations with σ = 4.4 m. Crossings on steep, well-defined valleys (X008, X009, X014) barely move. In the valley beside the road X006 and X007 can capture the main stream, and on the lake bed every catchment switches in about half the runs: their design areas are a choice the DEM cannot make.</figcaption>
 </figure>
-<p>The time per realisation is reported before the loop (under 1 s for the 0.55-million-cell demonstration DEM). Clip a large DEM first.</p>
+<p>Realisations run several at a time, one per processor core less one (at most 8), and fewer when free memory is short; <i>realisations at the same time</i> (advanced) sets the number. The error fields are drawn in order from one seeded generator, so the results are the same for any number. The time per realisation is reported before the loop (under 1 s for the 0.55-million-cell demonstration DEM). Clip a large DEM first.</p>
 
 <!-- ============================== PART E ============================== -->
 <h1 class="part"><span class="num">Part E</span>Soils, runoff and erosion</h1>
@@ -712,10 +736,62 @@ processing.run("qeht:hydrologypipeline", {
 <p>Parameter names are in Appendix A. <b>Run report from a design hydrology package</b> and <b>Export package to KMZ / XLSX</b> work on any package, including one built by hand or relinked.</p>
 
 <!-- ============================== PART G ============================== -->
-<h1 class="part"><span class="num">Part G</span>Technical reference</h1>
+<h1 class="part"><span class="num">Part G</span>Review and sign-off</h1>
+<p class="part-intro">QEHT cannot tell a real catchment from one the DEM invented. What it can do is say where to look. The review tools collect every finding of a run into one register, show how each crossing responds to the choices behind it, and give a page per crossing for the engineer's sign-off.</p>
+
+<h2 id="register"><span class="sec">31</span>Review register and crossing sheets</h2>
+<p>The pipeline writes the register as <code>tables/review_register.csv</code>, adds it to the XLSX and lists its high and medium findings in the run report. <b>Review register and crossing sheets</b> (Review group) builds the same register for any design hydrology package: give it the DEM and the filled DEM as well, and it adds the flat-method check, the sensitivity table and the fill depressions.</p>
+<p>Each finding has an ID (R-001 …), a severity, a category, the crossing and chainage, the evidence and a suggested check. The <code>status</code> and <code>response</code> columns are left empty for the reviewer: fill them in the CSV or the workbook and keep the file with the design.</p>
+<table>
+  <thead><tr><th style="width:12%">Severity</th><th style="width:34%">Finding</th><th>Raised when</th></tr></thead>
+  <tbody>
+    <tr><td><span class="sev h">high</span></td><td>Truncated catchment</td><td><code>truncated = 1</code>: the area is a lower bound (section 13)</td></tr>
+    <tr><td><span class="sev h">high</span></td><td>Catchment on the clip edge</td><td><code>clip_edge = 1</code> after an auto-clip (section 20)</td></tr>
+    <tr><td><span class="sev h">high</span></td><td>Channel moves with the flat method</td><td><code>flat_moved = 1</code> (section 11)</td></tr>
+    <tr><td><span class="sev h">high</span></td><td>Deep fill against the road, no crossing near</td><td>A fill at least 1 m deep touches the road and no crossing is within 100 m of chainage (section 33)</td></tr>
+    <tr><td><span class="sev m">medium</span></td><td>Area changes with the flat method</td><td><code>flat_sensitive = 1</code> (more than 10 %)</td></tr>
+    <tr><td><span class="sev m">medium</span></td><td>Unstable under DEM error</td><td>The area switched or the stream was lost in any realisation (section 21)</td></tr>
+    <tr><td><span class="sev m">medium</span></td><td>Area depends on the snap radius or threshold</td><td>A variant in the sensitivity table changes the area by more than 25 % or loses the stream (section 32)</td></tr>
+    <tr><td><span class="sev m">medium</span></td><td>Outlet off mapped drainage; other deep fills near the road; DEM checks</td><td><code>map_agrees = 0</code>; flagged fills not listed as high; each DEM audit warning</td></tr>
+    <tr><td><span class="sev l">low</span></td><td>Far snap; Tc outside calibration; rising flow path; no USLE K</td><td>Snap over 2.5 cells; more than half the Tc methods outside their range; <code>lfp_nonmonotonic</code>; a soil source was given but K is empty</td></tr>
+    <tr><td>info</td><td>Proposed crossings; input crossings with no structure-on-site record; other run warnings</td><td>For the record</td></tr>
+  </tbody>
+</table>
+<figure class="report">
+  <img src="figures/rep_register.png" alt="Review register in the run report">
+  <figcaption><b>Figure 27.</b> The review register in the demonstration run's report: the count by severity, then the high and medium findings with their evidence and suggested check.</figcaption>
+</figure>
+<h3>Crossing sheets</h3>
+<p><code>report/crossing_sheets.html</code> has one printable page per crossing in chainage order: a plan of the catchment, the longest flow path, the road and any flagged fills; the characteristics; the flat-method, DEM-uncertainty and mapped-drainage checks; the crossing's sensitivity rows and register findings; and a sign-off box. Print it to PDF from the browser for the design file.</p>
+<figure>
+  <img src="figures/sheet_crossing.png" alt="Crossing review sheet">
+  <figcaption><b>Figure 28.</b> The review sheet of crossing X014 from the demonstration run.</figcaption>
+</figure>
+
+<h2 id="sensitivity"><span class="sec">32</span>Crossing sensitivity table</h2>
+<p>A catchment area depends on choices as well as on the DEM: the flat method, how far a pour point may snap and which cells count as stream. <b>Crossing sensitivity table</b> (and the pipeline, by default) recomputes each crossing's area and longest flow path with one choice changed at a time:</p>
+<ul>
+  <li>the other flat method, with the run's outlet snapped to that method's streams;</li>
+  <li>half and twice the snap radius;</li>
+  <li>half and twice the stream threshold;</li>
+  <li>the DEM-error P10 and P90, copied from the uncertainty run when there is one.</li>
+</ul>
+<p>Each row gives the value, its change from the run in per cent, whether the outlet moved more than one cell, and whether the stream was lost. The base row is the run's own outlet, so it equals the package. The summary per crossing gives the largest change and the choice behind it. Proposed crossings are left out, because the coverage check delineates them against the embankment.</p>
+<p>A crossing whose area hardly moves under every variant rests on the terrain. One that doubles when the snap radius doubles is sitting next to a larger stream; one that moves with the threshold sits near a channel head. Both need the crossing's position checked on imagery or on site before its area is used.</p>
+<figure>
+  <img src="figures/chart_sensitivity.png" alt="Largest change per crossing">
+  <figcaption><b>Figure 29.</b> Change of catchment area at each input crossing of the demonstration run under each variant (log scale; changes under 0.1 % are drawn at 0.1 %, and a cross marks a variant that lost the stream). The crossings on steep valleys (X008, X009, X014) change by a few per cent at most. X004 to X007, in the valley beside the road, move with the flat method and with DEM error; on the lake bed (X015 to X019) DEM error alone changes the areas by up to about 35 times. No crossing changes with the snap radius; X003, X011 and X018 change with the stream threshold.</figcaption>
+</figure>
+
+<h2 id="depressions"><span class="sec">33</span>Review fill depressions</h2>
+<p>Filling removes every closed depression, real or not. <b>Review fill depressions</b> (and the pipeline) writes one polygon per filled depression, joining 8-connected cells raised by more than 1 cm, with its cells, area, maximum and mean depth, volume and deepest point. Depressions shallower than the listing depth (0.5 m) are left out.</p>
+<p>Given a road, each depression also gets its distance from the centreline, the chainage and nearest crossing at its deepest point, and two flags: <code>deep_at_road</code> for a fill at least 1 m deep within the road's half-width (15 m), and <code>deep_near_road</code> for one within 100 m. A deep fill against the road is usually an embankment that the DEM treats as a dam: burn the crossings (section 15), or, where there is no crossing near it, check whether one is missing. The pipeline measures depressions on the burned DEM when burning is on.</p>
+
+<!-- ============================== PART H ============================== -->
+<h1 class="part"><span class="num">Part H</span>Technical reference</h1>
 <p class="part-intro">The methods in brief, the validation record, the limits, and what to check before the numbers go into a design. <code>DOCUMENTATION.md</code> in the repository gives every method in full.</p>
 
-<h2 id="methods"><span class="sec">31</span>Methods and equations</h2>
+<h2 id="methods"><span class="sec">34</span>Methods and equations</h2>
 <table>
   <thead><tr><th style="width:22%">Step</th><th>Method</th></tr></thead>
   <tbody>
@@ -741,9 +817,9 @@ processing.run("qeht:hydrologypipeline", {
   </tbody>
 </table>
 
-<h2 id="validation"><span class="sec">32</span>Validation</h2>
+<h2 id="validation"><span class="sec">35</span>Validation</h2>
 <h3>Analytic and software tests</h3>
-<p>25 pure-Python suites with 676 checks run without QGIS: analytic planes and valleys with exact areas, lengths and slopes; trapezoidal channels with exact widths; the v0.8.3 reference implementations bit for bit; Barnes against a per-cell port of RichDEM on random surfaces with NoData; hand-computed curve numbers, K and Tc; the A14 erosion study's tables; and the package against its golden fixture. A smoke test runs every Processing tool inside QGIS (80 checks) and an end-to-end test runs the pipeline on a synthetic road site with known structure (25 checks), on QGIS 3.34.4 and 4.2.3. Bandit reports no findings.</p>
+<p>28 pure-Python suites with 768 checks run without QGIS: analytic planes and valleys with exact areas, lengths and slopes; trapezoidal channels with exact widths; the v0.8.3 reference implementations bit for bit; Barnes against a per-cell port of RichDEM on random surfaces with NoData; hand-computed curve numbers, K and Tc; the A14 erosion study's tables; and the package against its golden fixture. A smoke test runs every Processing tool inside QGIS (90 checks) and an end-to-end test runs the pipeline on a synthetic road site with known structure (25 checks), on QGIS 3.44.16, 4.2.3 and 4.4.0. Bandit reports no findings.</p>
 <h3>Against a commercial reference toolset (Site A, steep)</h3>
 <table>
   <thead><tr><th style="width:50%">Quantity, 16 road crossings, 30.9 m DEM</th><th>Result</th></tr></thead>
@@ -759,29 +835,42 @@ processing.run("qeht:hydrologypipeline", {
 <h3>National benchmark</h3>
 <p>80 stratified random 15 km areas across Kenya (20 each flat, rolling, hilly and mountainous), each on ALOS AW3D30 and FABDEM, routed with QEHT and with TauDEM, RichDEM and two commercial packages. The two flat methods differ by more than TauDEM and RichDEM differ from each other in every stratum; Barnes agrees best with TauDEM. <code>BENCHMARK.md</code> has the design, tables and decision.</p>
 
-<h2 id="limits"><span class="sec">33</span>Known limitations</h2>
+<h3>Against the QGIS 4.4 native hydrology tools</h3>
+<p>QGIS 4.4 added native, in-process <i>Flow direction</i>, <i>Strahler order</i>, <i>Channel network and drainage basins</i> and <i>Upslope area</i> tools, after the native <i>Fill sinks (Wang &amp; Liu)</i> of 3.44. On the same 80 tiles, warped to 30 m UTM, the native chain (Wang &amp; Liu fill with its default 0.01° minimum slope, then Flow direction) was compared with QEHT (priority-flood fill, D8 with Barnes flats):</p>
+<table>
+  <thead><tr><th style="width:30%">DEM</th><th>Stream F1, flat tiles</th><th>Stream F1, other tiles</th><th>Outlets within ±10 %, all tiles</th></tr></thead>
+  <tbody>
+    <tr><td>FABDEM</td><td class="num">0.962</td><td class="num">0.991–0.994</td><td class="num">91 %</td></tr>
+    <tr><td>ALOS AW3D30 (bilinear)</td><td class="num">0.867</td><td class="num">0.988–0.996</td><td class="num">89 %</td></tr>
+    <tr><td>ALOS AW3D30 in whole metres</td><td class="num">0.786</td><td class="num">0.969–0.987</td><td class="num">82 %</td></tr>
+  </tbody>
+</table>
+<p>They agree closely on sloping ground and part on flats. Native <i>Flow direction</i> marks flats rather than routing them: after a plain fill it leaves 28 % of the cells of flat ALOS tiles without a direction, and 56 % in whole metres. The native chain drains them through the gradient the Wang &amp; Liu minimum slope builds into the filled surface, which decides flats by a different rule from Barnes'. The native tools are about 3.4 times faster; they have no flow accumulation raster, area-threshold streams, pour-point snapping or longest flow path. <code>BENCHMARK.md</code> has the method and the full table.</p>
+
+<h2 id="limits"><span class="sec">36</span>Known limitations</h2>
 <ul>
   <li><b>No tiling.</b> The whole grid is processed in memory. Clip to the catchments plus a buffer, or use the auto-clip; results inside the clip are unchanged.</li>
   <li><b>Flat terrain.</b> On large flats the flat method decides the network and catchments switch between crossings under DEM error. QEHT flags this (flat check, uncertainty, divergence); it cannot resolve it. Survey or a better DEM can.</li>
   <li><b>30 m DEMs.</b> Channels narrower than about three cells, road embankments and small culverts are not in the terrain. Channel sections often find the valley shoulder.</li>
   <li><b>Proxies.</b> The WorldCover-based curve numbers, C factors and Tc retardance values are matches, not measurements. Replace them with local lookups where they exist.</li>
-  <li><b>Single-threaded.</b> The core is vectorised NumPy but uses one processor.</li>
+  <li><b>Mostly single-threaded.</b> The core is vectorised NumPy on one processor; only the DEM-uncertainty realisations run in parallel.</li>
   <li><b>No hydraulics.</b> QEHT stops at the catchment and its inputs: no design discharge, culvert sizing or flood levels.</li>
 </ul>
 
-<h2 id="qc"><span class="sec">34</span>Quality-control checklist</h2>
+<h2 id="qc"><span class="sec">37</span>Quality-control checklist</h2>
 <ol class="steps">
   <li>The DEM is one product, projected in metres, resampled bilinearly; the NoData and resampling audits are clean (or the NoData override is set).</li>
   <li>The stream threshold suits the smallest catchment you design for, and the snap threshold catches the tributaries the crossings sit on.</li>
   <li>Every crossing is reviewed against imagery or survey: accepted, rejected, moved or added; <code>snap_dist_m</code> is small.</li>
   <li>Flat-sensitive crossings (<code>flat_sensitive = 1</code>) and crossings that switch under DEM error are checked on a map or on site.</li>
   <li>Proposed crossings, flat stretches and mapped rivers without a crossing have each been decided.</li>
+  <li>Every high and medium finding in the review register has a status and a response, and each crossing sheet is signed off.</li>
   <li><code>acc_at_outlet_km2</code> equals <code>area_km2</code> for every full catchment.</li>
   <li>The design report states the slope used (and its field), the Tc method and its validity flag, the curve-number source and condition, and which values are proxies or estimates.</li>
   <li>The QEHT version, flat method and DEM SHA-256 from <code>qeht_run_metadata</code> are recorded with the design.</li>
 </ol>
 
-<h2 id="trouble"><span class="sec">35</span>Troubleshooting</h2>
+<h2 id="trouble"><span class="sec">38</span>Troubleshooting</h2>
 <table>
   <thead><tr><th style="width:34%">Symptom</th><th>Cause and remedy</th></tr></thead>
   <tbody>
@@ -795,6 +884,9 @@ processing.run("qeht:hydrologypipeline", {
     <tr><td>Memory warning</td><td>Clip to the road's contributing area or to the catchments plus a buffer.</td></tr>
     <tr><td>TR-55 Tc empty</td><td>Give P2.</td></tr>
     <tr><td>No soil loss, only "terrain potential"</td><td>R, K or C is missing; give the missing factor.</td></tr>
+    <tr><td>"… has no coordinate reference system"</td><td>A shapefile without its <code>.prj</code>. Assign the CRS in Layer Properties, save the layer and run again; QEHT will not guess it.</td></tr>
+    <tr><td>Vertical precision warning or caution</td><td>The DEM is stored in steps that are coarse for the relief (section 10). Use a floating-point product where there is one; check the flat-method and sensitivity results.</td></tr>
+    <tr><td>Help opens a web page instead of this guide</td><td>The plugin was installed without its <code>help</code> folder (a development copy). Install from the plugin repository or the release zip.</td></tr>
     <tr><td>KMZ without legend and title block</td><td>Matplotlib is not installed with this QGIS; the rest of the KMZ is complete.</td></tr>
   </tbody>
 </table>
@@ -816,6 +908,7 @@ processing.run("qeht:hydrologypipeline", {
   <li>Chow, V. T. (1959). <i>Open-Channel Hydraulics</i>. McGraw-Hill.</li>
   <li>Chow, V. T., Maidment, D. R. and Mays, L. W. (1988). <i>Applied Hydrology</i>. McGraw-Hill.</li>
   <li>Desmet, P. J. J. and Govers, G. (1996). A GIS procedure for automatically calculating the USLE LS factor on topographically complex landscape units. <i>Journal of Soil and Water Conservation</i> 51(5), 427–433.</li>
+  <li>Gyasi-Agyei, Y., Willgoose, G. and De Troch, F. P. (1995). Effects of vertical resolution and map scale of digital elevation models on geomorphological parameters used in hydrology. <i>Hydrological Processes</i> 9(3–4), 363–382.</li>
   <li>Hawker, L. et al. (2022). A 30 m global map of elevation with forests and buildings removed. <i>Environmental Research Letters</i> 17, 024016.</li>
   <li>Kerby, W. S. (1959). Time of concentration for overland flow. <i>Civil Engineering</i> 29(3), 60.</li>
   <li>Kirpich, Z. P. (1940). Time of concentration of small agricultural watersheds. <i>Civil Engineering</i> 10(6), 362.</li>
@@ -828,6 +921,7 @@ processing.run("qeht:hydrologypipeline", {
   <li>Tadono, T. et al. (2016). Generation of the 30 m-mesh global digital surface model by ALOS PRISM. <i>ISPRS Archives</i> XLI-B4, 157–162.</li>
   <li>USDA NRCS (1986). <i>Urban Hydrology for Small Watersheds</i>. Technical Release 55.</li>
   <li>USDA NRCS (2010). <i>National Engineering Handbook</i> Part 630, Chapter 15: Time of Concentration.</li>
+  <li>Walker, J. P. and Willgoose, G. R. (1999). On the effect of digital elevation model accuracy on hydrology and geomorphology. <i>Water Resources Research</i> 35(7), 2259–2268.</li>
   <li>Williams, J. R. (1995). The EPIC model. In Singh, V. P. (ed.), <i>Computer Models of Watershed Hydrology</i>, 909–1000.</li>
 </ul>
 

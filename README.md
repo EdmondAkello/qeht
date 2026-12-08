@@ -1,4 +1,4 @@
-# QEHT — QGIS Engineering Hydrology Toolkit v1.2.0
+# QEHT — QGIS Engineering Hydrology Toolkit v1.3.0
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23393476.svg)](https://doi.org/10.5281/zenodo.23393476)
 [![tests](https://github.com/EdmondAkello/qeht/actions/workflows/tests.yml/badge.svg)](https://github.com/EdmondAkello/qeht/actions/workflows/tests.yml)
@@ -22,11 +22,11 @@
 - **Outputs for review:** one self-describing GeoPackage per run (crossings, catchments, flow paths), an HTML run report, a review register and one sheet per crossing, KMZ for Google Earth and an Excel workbook.
 - **Runs where scripts are blocked:** no `subprocess` anywhere, no SAGA, GRASS or external GDAL scripts, no pip; QGIS 3.22 to 4.x.
 
-[User guide (PDF)](docs/user-guide/QEHT_1.0.1_User_Guide.pdf) · [Tools](#tools) · [Validation](#validation) · [Changelog](CHANGELOG.md)
+[User guide (PDF)](docs/user-guide/QEHT_1.3.0_User_Guide.pdf) · [Tools](#tools) · [Validation](#validation) · [Changelog](CHANGELOG.md)
 
 Author: Edmond Akello · License: GPL-2.0-or-later
 
-**User guide and technical manual:** [`docs/user-guide/QEHT_1.0.1_User_Guide.pdf`](docs/user-guide/QEHT_1.0.1_User_Guide.pdf), built from a synthetic demonstration site by `tools/guide/build_all.sh` (1.0.1 edition; the 1.1.0 additions are described in `DOCUMENTATION.md` and `CHANGELOG.md`).
+**User guide and technical manual:** installed with the plugin and opened offline by the **Help** button of every QEHT tool (at that tool's section), by *Raster › QEHT Engineering Hydrology › User Guide*, by the guide button on the Raster toolbar, or by *User guide (open)* in the toolbox. The PDF edition is [`docs/user-guide/QEHT_1.3.0_User_Guide.pdf`](docs/user-guide/QEHT_1.3.0_User_Guide.pdf). Both are built from a synthetic demonstration site by `tools/guide/build_all.sh`.
 
 ## Why it exists
 
@@ -38,6 +38,16 @@ workstation with endpoint security, those calls are frequently blocked.
 QEHT spawns nothing. Every computation uses NumPy and the GDAL Python bindings,
 which are C++ libraries already loaded inside the QGIS process. There is no
 `subprocess` import anywhere in the codebase, and no pip installation is required.
+
+QGIS itself has since gained in-process hydrology: a native *Fill sinks (Wang & Liu)*
+in 3.44, and native *Flow direction*, *Strahler order*, *Channel network and drainage
+basins* and *Upslope area* in 4.4. They cover the routing core, run in-process too, and
+are faster than QEHT's NumPy code. They leave flats unrouted unless the fill imposes a
+minimum slope, and they have no flow accumulation raster, area-threshold streams,
+pour-point snapping, longest flow path or catchment characteristics. QEHT's scope is the
+rest: crossings along a road, design catchment parameters, review and uncertainty, on
+QGIS 3.22–4.x. BENCHMARK.md compares the two on the 80 Kenyan benchmark tiles: they agree
+closely on sloping ground and part on flats, most on whole-metre DEMs.
 
 ## Design
 
@@ -113,6 +123,7 @@ core, and before trusting any output on a real project.
 | Review fill depressions | — (one polygon per filled depression: depth, area, volume, deep fills at or near the road; 1.2) |
 | Review register and crossing sheets | — (every finding of a package in one table, one review page per crossing; 1.2) |
 | Crossing sensitivity table | — (area and flow path per crossing under the other flat method, snap radius and stream threshold; 1.2) |
+| User guide (open) | — (opens the user guide installed with the plugin; 1.3) |
 
 For Pairwise Intersect, use the built-in `native:intersection` — it is C++ and
 never spawns anything. There is no reason to wrap it.
@@ -611,9 +622,18 @@ A run reports its findings in several places: DEM warnings in the log, flags in 
 - half and twice the stream threshold;
 - the DEM-error P10 and P90, when DEM uncertainty was run.
 
-Proposed crossings are left out, because the coverage check delineates them against the embankment rather than from the routing. The base row is the run's own outlet, so it equals the package. The snap and threshold variants snap the crossing's input point again; the flat-method variant snaps the run's outlet onto the other method's streams. Each row gives the change from the base, whether the outlet moved more than one cell and whether the stream was lost. A summary names each crossing's largest change and the factor behind it. A snap or threshold variant that moves the area by more than 25 % becomes a register finding; the flat method and DEM error already have their own.
+Proposed crossings are left out, because the coverage check delineates them against the embankment rather than from the routing. The base row is the run's own outlet, so it equals the package. The snap and threshold variants snap the crossing's input point again (or, for a crossing the run kept at a stored cell, such as a reviewed candidate, start from its outlet); the flat-method variant snaps the run's outlet onto the other method's streams. Each row gives the change from the base, whether the outlet moved more than one cell and whether the stream was lost. A summary names each crossing's largest change and the factor behind it. A snap or threshold variant that moves the area by more than 25 % becomes a register finding; the flat method and DEM error already have their own.
 
 The pipeline writes all four: `tables/review_register.csv` (also a sheet in the XLSX), `report/crossing_sheets.html`, `tables/crossing_sensitivity.csv` (also a sheet in the XLSX; switch it off to save one more routing) and `layers/fill_depressions.gpkg`. The run report lists the high and medium findings. With burning on, the depressions are measured on the burned DEM, so the fills left against the road are the ones no crossing explains. For any package, *Review register and crossing sheets* builds the register and sheets. Add the DEM the fill ran on and the filled DEM to include the flat-method check and the depressions.
+
+## 1.3: help button, bundled user guide, faster packages
+
+- **Help everywhere.** The user guide now ships with the plugin. Each tool's **Help** button opens it at that tool's section, offline. A *Raster › QEHT Engineering Hydrology* menu and two Raster-toolbar buttons (the pipeline, with the main tools on its arrow, and the guide) were added; *User guide (open)* is in the toolbox's Help group.
+- **Guide updated to 1.3:** review register and crossing sheets, the sensitivity table, the fill-depression review, the vertical-precision audit, moved crossings and flat shares, truncated catchments, and a comparison with the QGIS 4.4 native hydrology tools.
+- **Faster on many crossings.** Catchments and longest flow paths reuse one drainage graph per grid, and the flow path is traced on the catchment's own cells: on a 4-million-cell DEM with 60 outlets, 24 s became 2.2 s, with identical results. The pipeline routes each flat method once instead of up to three times.
+- **Structure on site.** `status = existing` only says a crossing was an input of the run. New crossing fields `structure_on_site` (yes / no / unknown, never inferred) and `structure_ref` record whether a culvert or bridge is on the ground, from `on_site` / `site_ref` columns in the candidates or pour-point layer (or fields you choose). Reports, sheets, KMZ and the workbook now say *input* and *proposed by QEHT*, and the register notes input crossings without a record.
+- **Compared with QGIS 4.4's native hydrology tools** (BENCHMARK.md).
+- **Fix:** sensitivity-table variants of a crossing kept at a stored cell (a reviewed candidate) start from its outlet, so they no longer report a change no setting caused.
 
 ## Data sources by region
 

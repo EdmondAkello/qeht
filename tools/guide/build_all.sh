@@ -18,8 +18,8 @@ $PY "$REPO/tools/guide/run_pipeline.py"
 $PY "$REPO/tools/guide/make_maps.py"
 $PY "$REPO/tools/guide/make_charts.py"
 $PY "$REPO/tools/guide/grab_dialogs.py"
-node "$REPO/tools/guide/capture.js" "$G/run/report/run_report.html" "$G/fig"
+node "$REPO/tools/guide/capture.js" "$G/run/report/run_report.html" "$G/fig" "$G/run/report/crossing_sheets.html" X014
 $PY "$REPO/tools/guide/build_guide.py" "$G/run" "$G/fig"
 V=$(grep '^version=' "$REPO/metadata.txt" | cut -d= -f2)
-node "$REPO/tools/guide/render_pdf.js" "$REPO/docs/user-guide/user-guide.html" \
+node "$REPO/tools/guide/render_pdf.js" "$REPO/help/user-guide.html" \
      "$REPO/docs/user-guide/QEHT_${V}_User_Guide.pdf" "$V"

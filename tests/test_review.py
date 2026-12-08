@@ -135,6 +135,10 @@ def test_register(dep_rows):
     reg = build_register(pkg, extra, depressions=dep_rows, near_m=100.0)
     ids = [r["finding_id"] for r in reg]
     check("IDs R-001.. in order, unique", ids == [f"R-{i:03d}" for i in range(1, len(reg) + 1)])
+    st = [r for r in reg if r["category"] == "structure"]
+    check("1.3: input crossings without a structure-on-site record: one info line",
+          len(st) == 1 and st[0]["severity"] == "info" and "input crossing" in st[0]["evidence"],
+          str(st))
     sev = [r["severity"] for r in reg]
     check("sorted by severity", sev == sorted(sev, key=["high", "medium", "low", "info"].index), str(sev))
     cats = {(r["category"], r["outlet_uid"]) for r in reg}
@@ -166,8 +170,8 @@ def test_register(dep_rows):
     check("CSV round trip", len(back) == len(reg) and back[0]["finding_id"] == "R-001")
     pkg2, _ = _package(os.path.join(tmp, "p2.gpkg"))
     reg2 = build_register(pkg2, {})
-    check("clean package: only the planted unc / map findings",
-          {r["category"] for r in reg2} == {"DEM uncertainty", "mapped drainage"}, str(reg2))
+    check("clean package: only the planted unc / map findings (+ the structure-record note)",
+          {r["category"] for r in reg2} == {"DEM uncertainty", "mapped drainage", "structure"}, str(reg2))
     return pkg, reg, flat
 
 
@@ -264,6 +268,16 @@ def test_sensitivity():
     check("with the run's outlets the base is measured there (= package area)",
           all(abs(b5[u]["area_km2"] - pkg_area[u]) < 1e-9 for u in uids)
           and all(r["setting"].startswith("run outlet") for r in b5.values()))
+    # a crossing kept at a stored cell (a reviewed candidate): its input point is a few cells
+    # off the outlet, so re-snapping it lands elsewhere. Variants must start from the outlet.
+    off = [(r + 2, c + 2) for r, c in ob]
+    rows6, _ = crossing_sensitivity(filled, g["valid"], cs, cs, off, uids, 100, 3, "toward",
+                                    outlets_rc=ob)
+    same = [r for r in rows6 if r["factor"] == "snap radius" and r["setting"] == "6 cells"
+            or r["factor"] == "stream threshold" and r["setting"] == "50 cells"]
+    check("stored-cell crossings: variants start from the run's outlet (no change a setting did "
+          "not cause)", same and all(r["d_area_pct"] == 0 and r["outlet_moved"] == 0 for r in same),
+          str([(r["outlet_uid"], r["setting"], r["d_area_pct"]) for r in same]))
     check("CSV long table round trip", len(back) == len(rows)
           and list(back[0]) == [k for k, _ in SENSITIVITY_FIELDS])
     html = build_sheets(pkg, reg, {"sensitivity": by_uid(rows)})

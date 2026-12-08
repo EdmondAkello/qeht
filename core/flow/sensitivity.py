@@ -21,7 +21,7 @@ from .accumulation import flow_accumulation
 
 def flat_method_sensitivity(conditioned, valid, cell_width, cell_height, outlets_rc,
                             tolerance=0.10, search_cells=1, stream_threshold_cells=None,
-                            flat_shares=True):
+                            flat_shares=True, directions=None):
     """Contributing area at each outlet under both flat methods.
 
     conditioned : filled (conditioned) DEM used for routing
@@ -42,6 +42,10 @@ def flat_method_sensitivity(conditioned, valid, cell_width, cell_height, outlets
         the larger.
     flat_shares : also report how much of each catchment and of its longest
         flow path (Barnes routing) lies on resolved flats (1.1).
+    directions : optional dict {"barnes": ..., "toward": ...} of D8 direction
+        grids already routed on `conditioned` (the run's own, for example).
+        A method given here is not routed again, and a method routed here is
+        added to the dict, so the caller can pass it on (1.3).
 
     Returns a list of dicts, one per outlet: area_barnes_km2,
     area_toward_km2, flat_sensitivity_pct (|difference| / larger area,
@@ -54,9 +58,13 @@ def flat_method_sensitivity(conditioned, valid, cell_width, cell_height, outlets
     cell_km2 = abs(cell_width * cell_height) / 1e6
     k = int(max(search_cells, 0))
     areas, cells_max, where, dirs = {}, {}, {}, {}
+    known = directions if directions is not None else {}
     for method in ("barnes", "toward"):
-        direction, _ = d8_direction(conditioned, valid, cell_width, cell_height,
-                                    resolve_flats=True, flat_method=method)
+        direction = known.get(method)
+        if direction is None:
+            direction, _ = d8_direction(conditioned, valid, cell_width, cell_height,
+                                        resolve_flats=True, flat_method=method)
+            known[method] = direction
         acc, _ = flow_accumulation(direction, valid)
         dirs[method] = direction
         vals, mx, pos = [], [], []
@@ -78,6 +86,7 @@ def flat_method_sensitivity(conditioned, valid, cell_width, cell_height, outlets
         base, _ = d8_direction(conditioned, valid, cell_width, cell_height, resolve_flats=False)
         flats = valid & (base < 0) & ~valid_boundary_mask(valid)
     out = []
+    graph = None
     for j, (ab, at) in enumerate(zip(areas["barnes"], areas["toward"])):
         big = max(ab, at)
         rel = abs(ab - at) / big if big > 0 else 0.0
@@ -97,13 +106,17 @@ def flat_method_sensitivity(conditioned, valid, cell_width, cell_height, outlets
             rec["flat_catch_share_pct"] = rec["flat_lfp_share_pct"] = None
             o = where["barnes"][j]
             if o is not None:
-                from ..watershed.delineate import delineate_catchment, longest_flow_path
-                mask = delineate_catchment(dirs["barnes"], valid, [o]) == 1
+                from ..watershed.delineate import (delineate_catchment, longest_flow_path,
+                                                   DrainageGraph)
+                if graph is None:
+                    graph = DrainageGraph(dirs["barnes"], valid)
+                mask = delineate_catchment(dirs["barnes"], valid, [o], graph=graph) == 1
                 n = int(mask.sum())
                 if n:
                     rec["flat_catch_share_pct"] = 100.0 * float((flats & mask).sum()) / n
                     lfp = longest_flow_path(dirs["barnes"], valid, o, cell_width=cell_width,
-                                            cell_height=cell_height, catchment_mask=mask)
+                                            cell_height=cell_height, catchment_mask=mask,
+                                            graph=graph)
                     cells = lfp.get("cells") or []
                     if cells:
                         rr, cc = zip(*cells)

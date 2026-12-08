@@ -123,6 +123,28 @@ def _cell_centre(gt, r, c):
             gt[3] + (c + 0.5) * gt[4] + (r + 0.5) * gt[5])
 
 
+SITE_YES = ("yes", "y", "true", "1", "existing", "exists", "present", "on site", "built")
+SITE_NO = ("no", "n", "false", "0", "none", "absent", "missing", "not built")
+
+
+def site_status(value):
+    """A recorded structure on site -> 'yes' / 'no' / 'unknown' (1.3).
+
+    `status` says whether a crossing was in the run's input or proposed by
+    the coverage check; it does not say a culvert or bridge exists on the
+    ground. This is that separate fact, as the user recorded it. Anything
+    not recognisably yes or no is 'unknown': QEHT never infers it.
+    """
+    if value is None:
+        return "unknown"
+    t = str(value).strip().lower()
+    if t in SITE_YES:
+        return "yes"
+    if t in SITE_NO:
+        return "no"
+    return "unknown"
+
+
 def build_exchange_records(direction, valid, accumulation, elevation, geotransform,
                            outlets, snap_radius_cells=5, stream_mask=None,
                            local=False, stream_order=None, id_scheme="sequential",
@@ -139,7 +161,8 @@ def build_exchange_records(direction, valid, accumulation, elevation, geotransfo
     accumulation : accumulation in CELLS (as written by QEHT)
     elevation : the DEM for reported elevations/slopes (use the RAW DEM)
     geotransform : GDAL-style 6-tuple, north-up
-    outlets : list of dicts {x, y, fid, source_id} in DEM CRS; `source_id`
+    outlets : list of dicts {x, y, fid, source_id} in DEM CRS (optionally
+        on_site and site_ref: the structure recorded on site, 1.3); `source_id`
         is the value of the user's ID attribute (or None). Optional keys:
         `outlet_x`, `outlet_y` - a fixed outlet location (e.g. from the
         crossing-candidate tool): used as-is, never snapped; `chainage` -
@@ -250,10 +273,13 @@ def build_exchange_records(direction, valid, accumulation, elevation, geotransfo
         else:
             from ..flow.accumulation import strahler_order
             strahler = strahler_order(direction, valid, channel_mask).astype(float)
+    from ..watershed.delineate import DrainageGraph
+    graph = DrainageGraph(direction, valid)
     if local:
         order = sorted(range(len(snapped)), key=lambda i: (snapped[i]["acc_cells"], i))
         labels = delineate_catchment(direction, valid,
-                                     [(snapped[i]["row"], snapped[i]["col"]) for i in order])
+                                     [(snapped[i]["row"], snapped[i]["col"]) for i in order],
+                                     graph=graph)
         label_of = {i: n + 1 for n, i in enumerate(order)}
 
     crossings, catchments, flowpaths = [], [], []
@@ -264,7 +290,7 @@ def build_exchange_records(direction, valid, accumulation, elevation, geotransfo
         if progress is not None:
             progress(i / n, f"Outlet {s['uid']}")
         mask = (labels == label_of[i]) if local else \
-            (delineate_catchment(direction, valid, [(s["row"], s["col"])]) > 0)
+            (delineate_catchment(direction, valid, [(s["row"], s["col"])], graph=graph) > 0)
 
         so = None
         if stream_order is not None:
@@ -275,11 +301,13 @@ def build_exchange_records(direction, valid, accumulation, elevation, geotransfo
             source_id=s.get("source_id"), input_x=s["x"], input_y=s["y"],
             outlet_x=s["outlet_x"], outlet_y=s["outlet_y"], snap_dist_m=s["snap_dist_m"],
             acc_at_outlet_km2=(s["acc_cells"] + 1.0) * cell_area / 1.0e6,
-            stream_order=so, chainage_m=s.get("chainage"))))
+            stream_order=so, chainage_m=s.get("chainage"),
+            structure_on_site=site_status(s.get("on_site")),
+            structure_ref=(str(s["site_ref"]).strip() or None) if s.get("site_ref") not in (None, "") else None)))
 
         lfp = longest_flow_path(direction, valid, (s["row"], s["col"]),
                                 elevation=elevation, cell_width=cw, cell_height=ch,
-                                catchment_mask=mask)
+                                catchment_mask=mask, graph=graph)
         chs = catchment_characteristics(mask, elevation, valid, cw, ch,
                                         flow_path=lfp, slope_raster=slope_raster,
                                         outlet=(s["row"], s["col"]), boundary=boundary)

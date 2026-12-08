@@ -10,8 +10,10 @@ from qgis.core import (QgsProcessingParameterFile, QgsProcessingParameterRasterL
 from .base import QehtAlgorithm
 
 
-def run_sensitivity(package, filled, valid, info, base_direction=None, progress=None):
-    """-> (rows, summary) for every crossing of the package on this grid."""
+def run_sensitivity(package, filled, valid, info, base_direction=None, progress=None,
+                    directions=None):
+    """-> (rows, summary) for every crossing of the package on this grid. `directions`:
+    {flat method: decoded D8 grid} already routed on `filled`, reused instead of routing again."""
     from ..core.review.sensitivity import crossing_sensitivity, package_inputs
     uids, rc, st, err, orc = package_inputs(package, info.geotransform, (info.rows, info.cols))
     if not uids:
@@ -19,7 +21,9 @@ def run_sensitivity(package, filled, valid, info, base_direction=None, progress=
     return crossing_sensitivity(filled, valid, info.cell_width, info.cell_height, rc, uids,
                                 st["threshold_cells"], st["snap_cells"], st["flat_method"],
                                 dem_error=err, base_direction=base_direction, outlets_rc=orc,
-                                progress=progress)
+                                progress=progress,
+                                other_direction=(directions or {}).get(
+                                    "toward" if st["flat_method"] == "barnes" else "barnes"))
 
 
 class CrossingSensitivityAlgorithm(QehtAlgorithm):
@@ -38,7 +42,8 @@ class CrossingSensitivityAlgorithm(QehtAlgorithm):
             "- half and twice the stream threshold (the snapping target);\n"
             "- the DEM-error P10 and P90, copied from the package when DEM uncertainty was run.\n\n"
             "The base row is the run's own outlet, so it equals the package. The snap and "
-            "threshold variants snap the crossing's input point again; the flat-method variant "
+            "threshold variants snap the crossing's input point again (a crossing the run kept at "
+            "a stored cell, such as a reviewed candidate, starts from its outlet); the flat-method variant "
             "snaps the run's outlet onto the other method's streams. Outlet moved = the snapped outlet is more "
             "than one cell from the base outlet; lost = no stream within the snap radius.\n\n"
             "Writes the long table (one row per crossing and variant) and a summary (largest "

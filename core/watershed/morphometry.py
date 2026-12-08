@@ -105,7 +105,12 @@ def contour_perimeter(mask, cell_width, cell_height):
     dozen cells across. Holes add their
     own outline, as a polygon perimeter would.
     """
-    m = np.pad(np.asarray(mask, bool).astype(float), 2)
+    mask = np.asarray(mask, bool)
+    rr, cc = np.nonzero(mask.any(axis=1))[0], np.nonzero(mask.any(axis=0))[0]
+    if rr.size == 0:
+        return 0.0
+    # the outline depends only on the mask's bounding box: crop before the full-grid passes (1.3)
+    m = np.pad(mask[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1].astype(float), 2)
     k = np.zeros_like(m)
     for dr in (-1, 0, 1):
         for dc in (-1, 0, 1):

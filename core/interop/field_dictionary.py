@@ -28,8 +28,9 @@ _LINK = [
 ]
 
 _STATUS = [
-    ("status", "text", "-", "existing = in the design input; proposed = found by the coverage check "
-     "and delineated in this run, not yet adopted", "coverage check (A2/A3)", "crossing status"),
+    ("status", "text", "-", "existing = an input crossing of the run (a pour point or an accepted "
+     "candidate; it does not say a structure is on site, see structure_on_site); proposed = found "
+     "by the coverage check and delineated in this run, not yet adopted", "coverage check (A2/A3)", "crossing status"),
     ("proposed_reason", "text", "-", "uncovered_stream / sag_point (proposed crossings only)", "",
      "crossing status"),
     ("nearest_uid", "text", "-", "nearest existing crossing (proposed crossings only)",
@@ -62,6 +63,14 @@ CROSSINGS = [
     ("chainage_m", "real", "m", "position along the road alignment (from the crossing-"
      "candidate tool; empty for hand-placed pour points)", "linear referencing",
      "crossing chainage"),
+    ("structure_on_site", "text", "-", "yes / no / unknown: whether a drainage structure exists "
+     "on the ground at this crossing, as recorded by the user; independent of status, which "
+     "only says whether the crossing was an input of the run or proposed by QEHT",
+     "pour-point or candidate attribute on_site (or a chosen field); anything not recognisably "
+     "yes or no is unknown; never inferred (1.3)", "structure record"),
+    ("structure_ref", "text", "-", "the user's reference for the structure on site (inventory "
+     "or culvert number), if given", "pour-point or candidate attribute site_ref (or a chosen "
+     "field) (1.3)", "structure record"),
 ] + _LINK + _STATUS + [
     # erosion block at the crossing (v0.14, WP-F)
     ("ero_lnspi_max3x3", "real", "ln(m)", "highest ln(SPI) in the 3x3 cells at the outlet", "",
@@ -739,6 +748,7 @@ DOWNSTREAM_USE = {
     "rainfall zone": "design rainfall zone of the catchment (zone-based storm methods)",
     "rainfall": "mean annual rainfall for the report and erosivity checks",
     "crossing status": "existing vs proposed crossing (adopt or delete proposed ones)",
+    "structure record": "whether a structure exists on site and its reference; existing status alone does not say so",
     "coverage QA": "missing culverts, sags and flat stretches along the road",
     "relief / equaliser": "relief culvert / equaliser at a low point (designed downstream)",
     "nominal reliefs": "nominal relief culverts for sheet flow (placed and sized downstream)",

@@ -246,3 +246,31 @@ fig.subplots_adjust(wspace=0.35)
 save(fig, "chart_dem_checks")
 print(json.dumps({k: {kk: (round(vv, 4) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in stats.items()}))
 print(msg)
+
+# 10 crossing sensitivity: change of area per crossing and factor (1.3) ----------------------
+sens = list(csv.DictReader(open(f"{R}/tables/crossing_sensitivity.csv", encoding="utf-8-sig")))
+uids = sorted({r["outlet_uid"] for r in sens})
+FACT = [("flat method", "Other flat method", RED), ("snap radius", "Snap radius ½× / 2×", ORANGE),
+        ("stream threshold", "Stream threshold ½× / 2×", "#7a4fb3"), ("DEM error", "DEM error P10 / P90", ACC)]
+fig, a = plt.subplots(figsize=(7.2, 2.9))
+for k, (fac, lab, col) in enumerate(FACT):
+    xs, ys, lost = [], [], []
+    for i, u in enumerate(uids):
+        for r in sens:
+            if r["outlet_uid"] != u or not r["factor"].startswith(fac):
+                continue
+            if r.get("outlet_lost") == "1":
+                lost.append(i + (k - 1.5) * 0.17)
+                continue
+            if r["d_area_pct"] not in ("", None):
+                xs.append(i + (k - 1.5) * 0.17); ys.append(max(abs(float(r["d_area_pct"])), 0.1))
+    a.plot(xs, ys, "o", ms=3.6, color=col, mec="white", mew=0.4, label=lab, zorder=3)
+    if lost:
+        a.plot(lost, [2e4] * len(lost), "x", ms=4, color=col, zorder=3)
+a.set_yscale("log"); a.set_ylim(0.08, 4e4)
+a.axhline(25, color=MUTED, lw=0.7, ls="--", zorder=1)
+a.text(len(uids) - 0.4, 28, "25 %", fontsize=6.8, color=MUTED, ha="right", va="bottom")
+a.set_xticks(range(len(uids))); a.set_xticklabels(uids, rotation=90, fontsize=7)
+a.set_ylabel("Change of area from the run (%)")
+a.legend(ncol=4, loc="upper left", fontsize=7.2, bbox_to_anchor=(0, 1.13))
+save(fig, "chart_sensitivity")

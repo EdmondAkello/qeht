@@ -99,7 +99,32 @@ def snap_pour_point(row, col, accumulation, valid, search_radius_cells=5,
     return best_r, best_c, moved, float(accumulation[best_r, best_c])
 
 
-def delineate_catchment(direction, valid, outlet_rc):
+class DrainageGraph(object):
+    """The receiver of every cell and the reverse (upstream) graph of one direction grid.
+
+    Building it costs a pass and a sort over the whole grid. Delineating
+    one catchment after another on the same grid (a package, the flat-method
+    check) can build it once and pass it to delineate_catchment() and
+    longest_flow_path() as `graph`; the results are identical (1.3).
+    The direction and valid arrays must not change while it is in use.
+    """
+
+    def __init__(self, direction, valid):
+        rows, cols = direction.shape
+        n = rows * cols
+        self.shape = (rows, cols)
+        self.valid_flat = np.asarray(valid).reshape(-1)
+        self.receiver = receivers_from_direction(direction, (rows, cols))
+        live = self.valid_flat & (self.receiver != NO_RECEIVER)
+        src = np.flatnonzero(live)
+        dst = self.receiver[live]
+        self.counts = np.bincount(dst, minlength=n)
+        self.starts = np.zeros(n + 1, dtype=np.int64)
+        np.cumsum(self.counts, out=self.starts[1:])
+        self.children = src[np.argsort(dst, kind="stable")]
+
+
+def delineate_catchment(direction, valid, outlet_rc, graph=None):
     """Upstream contributing area for one or more outlets.
 
     Returns an int32 label grid: 0 = outside, 1..n = catchment index in
@@ -113,16 +138,8 @@ def delineate_catchment(direction, valid, outlet_rc):
     """
     rows, cols = direction.shape
     n = rows * cols
-    valid_flat = valid.reshape(-1)
-    receiver = receivers_from_direction(direction, (rows, cols))
-
-    live = valid_flat & (receiver != NO_RECEIVER)
-    src = np.flatnonzero(live)
-    dst = receiver[live]
-    counts = np.bincount(dst, minlength=n)
-    starts = np.zeros(n + 1, dtype=np.int64)
-    np.cumsum(counts, out=starts[1:])
-    children = src[np.argsort(dst, kind="stable")]
+    g = graph if graph is not None else DrainageGraph(direction, valid)
+    valid_flat, counts, starts, children = g.valid_flat, g.counts, g.starts, g.children
 
     labels = np.zeros(n, dtype=np.int32)
     if isinstance(outlet_rc, tuple) and len(outlet_rc) == 2 and np.isscalar(outlet_rc[0]):
@@ -176,9 +193,10 @@ def longest_flow_paths_by_catchment(direction, valid, outlets, elevation=None,
     rows, cols = direction.shape
     cell_area = abs(cell_width * cell_height)
     results = []
+    graph = DrainageGraph(direction, valid)
 
     if nested:
-        labels = delineate_catchment(direction, valid, list(outlets))
+        labels = delineate_catchment(direction, valid, list(outlets), graph=graph)
 
     for i, (orow, ocol) in enumerate(outlets):
         if progress is not None:
@@ -187,7 +205,7 @@ def longest_flow_paths_by_catchment(direction, valid, outlets, elevation=None,
         if nested:
             mask = labels == (i + 1)
         else:
-            mask = delineate_catchment(direction, valid, [(orow, ocol)]) > 0
+            mask = delineate_catchment(direction, valid, [(orow, ocol)], graph=graph) > 0
 
         n_cells = int(mask.sum())
         if n_cells == 0:
@@ -198,7 +216,7 @@ def longest_flow_paths_by_catchment(direction, valid, outlets, elevation=None,
 
         lfp = longest_flow_path(direction, valid, (orow, ocol),
                                 elevation=elevation, cell_width=cell_width,
-                                cell_height=cell_height, catchment_mask=mask)
+                                cell_height=cell_height, catchment_mask=mask, graph=graph)
         lfp["outlet_index"] = i
         lfp["catchment_cells"] = n_cells
         lfp["catchment_area"] = n_cells * cell_area
@@ -210,7 +228,7 @@ def longest_flow_paths_by_catchment(direction, valid, outlets, elevation=None,
 
 
 def longest_flow_path(direction, valid, outlet_rc, elevation=None,
-                      cell_width=1.0, cell_height=1.0, catchment_mask=None):
+                      cell_width=1.0, cell_height=1.0, catchment_mask=None, graph=None):
     """Longest flow path from the catchment divide to the outlet.
 
     Returns a dict with:
@@ -234,39 +252,44 @@ def longest_flow_path(direction, valid, outlet_rc, elevation=None,
     Kirpich, Bransby-Williams and the TRRL time-of-concentration methods.
     """
     rows, cols = direction.shape
-    n = rows * cols
     valid_flat = valid.reshape(-1)
     dist = neighbour_distances(cell_width, cell_height)
 
     if catchment_mask is None:
-        catchment_mask = delineate_catchment(direction, valid, [outlet_rc]) > 0
+        catchment_mask = delineate_catchment(direction, valid, [outlet_rc], graph=graph) > 0
     in_catch = np.asarray(catchment_mask).reshape(-1)
 
-    receiver = receivers_from_direction(direction, (rows, cols))
+    receiver = graph.receiver if graph is not None else receivers_from_direction(direction, (rows, cols))
     dir_flat = direction.reshape(-1)
 
+    # Work on the catchment's own cells only, renumbered in flat-index order (1.3). The
+    # renumbering keeps every order the waves depend on, so paths and lengths are unchanged;
+    # the cost now follows the catchment, not the grid.
     active = in_catch & valid_flat
-    live = active & (receiver != NO_RECEIVER)
-    live_recv = receiver.copy()
-    ok = live.copy()
-    ok[live] = in_catch[receiver[live]]
-    live_recv[~ok] = NO_RECEIVER
+    ids = np.flatnonzero(active)
+    m = ids.size
+    rec = receiver[ids]
+    ok = rec != NO_RECEIVER
+    ok[ok] = in_catch[rec[ok]] & valid_flat[rec[ok]]
+    live_recv = np.full(m, NO_RECEIVER, dtype=np.int64)
+    live_recv[ok] = np.searchsorted(ids, rec[ok])
+    dir_loc = dir_flat[ids]
 
-    indegree = np.zeros(n, dtype=np.int32)
-    contributing = active & (live_recv != NO_RECEIVER)
+    indegree = np.zeros(m, dtype=np.int32)
+    contributing = live_recv != NO_RECEIVER
     np.add.at(indegree, live_recv[contributing], 1)
 
-    upstream_len = np.zeros(n, dtype=np.float64)
-    from_cell = np.full(n, -1, dtype=np.int64)
+    upstream_len = np.zeros(m, dtype=np.float64)
+    from_cell = np.full(m, -1, dtype=np.int64)
 
-    front = np.flatnonzero(active & (indegree == 0))        # FIFO order = this order
+    front = np.flatnonzero(indegree == 0)                   # FIFO order = this order
     while front.size:
         j = live_recv[front]
         okj = j != NO_RECEIVER
         src, dst = front[okj], j[okj]
         pos = np.flatnonzero(okj)                           # FIFO position in this wave
         if src.size:
-            cand = upstream_len[src] + dist[dir_flat[src]]
+            cand = upstream_len[src] + dist[dir_loc[src]]
             # best child per receiver this wave: max length, then earliest position
             o = np.lexsort((pos, -cand, dst))
             d_s, c_s, s_s = dst[o], cand[o], src[o]
@@ -289,17 +312,20 @@ def longest_flow_path(direction, valid, outlet_rc, elevation=None,
             front = front[:0]
 
     outlet_flat = int(outlet_rc[0]) * cols + int(outlet_rc[1])
+    k = int(np.searchsorted(ids, outlet_flat))
+    length = 0.0
     path = [outlet_flat]
-    cur = outlet_flat
-    while from_cell[cur] >= 0:
-        cur = int(from_cell[cur])
-        path.append(cur)
-    path.reverse()   # divide -> outlet
+    if k < m and ids[k] == outlet_flat:
+        length = float(upstream_len[k])
+        loc = [k]
+        while from_cell[loc[-1]] >= 0:
+            loc.append(int(from_cell[loc[-1]]))
+        path = [int(v) for v in ids[loc[::-1]]]   # divide -> outlet
 
     cells = [(int(p) // cols, int(p) % cols) for p in path]
     result = {
         "cells": cells,
-        "length": float(upstream_len[outlet_flat]),
+        "length": length,
         "n_cells": len(cells),
     }
 

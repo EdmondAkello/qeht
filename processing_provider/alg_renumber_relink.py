@@ -125,7 +125,8 @@ class RenumberRelinkAlgorithm(QehtAlgorithm):
             o = {"x": x, "y": y, "fid": fid, "source_id": None,
                  "chainage": get("chainage_m") if unmoved else None,
                  "status": (get("status") or "existing").strip().lower(),
-                 "reason": get("proposed_reason") or None}
+                 "reason": get("proposed_reason") or None,
+                 "on_site": get("structure_on_site"), "site_ref": get("structure_ref")}
             if unmoved:
                 o["outlet_x"], o["outlet_y"] = ox, oy
             outlets.append(o)
