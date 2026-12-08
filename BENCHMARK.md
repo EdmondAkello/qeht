@@ -172,3 +172,36 @@ QEHT 0.13.1 warns about this pattern (see DOCUMENTATION §4.1, "Resampling audit
 **QGIS 3.34.4-Prizren:** the same suites pass.
 
 **Bandit 1.9.4:** clean.
+
+## QGIS 4.4 native tools (QEHT 1.3, 8 Dec 2026)
+
+QGIS 3.44 added a native *Fill sinks (Wang & Liu)*, and QGIS 4.4 added native *Flow direction*, *Strahler order*, *Channel network and drainage basins*, *Flow connectivity* and *Upslope area* (from a point or a layer). They are C++ ports of the SAGA tools and run in-process, so, unlike the SAGA and GRASS providers, they also work on workstations that block subprocesses. This section compares them with QEHT on the same 80 tiles.
+
+**Setup.** QGIS 4.4.0-Auckland (official `qgis/qgis:4.4.0-trixie` image). Each tile was warped to 30 m in its UTM zone (bilinear), as *Prepare DEM for hydrology* does. Three DEMs per tile: FABDEM, ALOS AW3D30 (bilinear, so continuous), and the same ALOS rounded back to whole metres (`alos_q1`), which is how ALOS is stored. 240 runs, no errors. Script: `tools/dev/compare_qgis_native.py`.
+
+- **QEHT:** fill (priority flood, no minimum slope), D8 with Barnes flats, accumulation.
+- **Native chain:** *Fill sinks (Wang & Liu)* with its default minimum slope of 0.01°, then *Flow direction*. QGIS has no native flow accumulation, so the native directions were counted with QEHT's D8 accumulation. On 30 outlets that count equalled native *Upslope area (from point)* with D8 routing exactly.
+- **Metrics:** stream F1 at 1 km² (1-cell tolerance) between the two; at 15 random QEHT stream cells of at least 1 km² per run, the native area (largest within one cell) over the QEHT area.
+
+**Results** (medians over 20 tiles per class):
+
+| DEM | Terrain | Stream F1 | Outlets within ±10 % | Within ±30 % | Native cells without a direction on a plain fill |
+|---|---|---|---|---|---|
+| FABDEM | flat | 0.962 | 87 % | 93 % | 1.5 % |
+| FABDEM | rolling / hilly / mountainous | 0.991–0.994 | 93 % | 93–100 % | 1.1–1.4 % |
+| ALOS (continuous) | flat | 0.867 | 77 % | 83 % | 27.8 % |
+| ALOS (continuous) | rolling / hilly / mountainous | 0.988–0.996 | 93–100 % | 100 % | 1.6–3.1 % |
+| ALOS whole metres | flat | 0.786 | 53 % | 67 % | 55.7 % |
+| ALOS whole metres | rolling / hilly / mountainous | 0.969–0.987 | 90–97 % | 93–100 % | 2.5–8.9 % |
+
+Pooled over all 1,200 outlets per DEM, 91 % (FABDEM), 89 % (ALOS) and 82 % (whole-metre ALOS) of the native areas are within ±10 % of QEHT's.
+
+**What the numbers say.**
+
+- On sloping terrain the two agree closely: 99.0–99.9 % of D8 directions are the same on the continuous DEMs (rolling to mountainous).
+- The difference is on flats, and it grows with the vertical step. Native *Flow direction* does not route flats: it marks them −2 (sinks −1). After a plain fill it leaves no direction on 28 % of the cells of flat ALOS tiles and 56 % of whole-metre ones. The native chain drains them only because Wang & Liu's minimum slope builds a gradient into the filled surface. That gradient decides where flats drain, as Barnes' method does in QEHT, but by a different rule, so the networks part on flats. Neither is a measurement of the real channel (see "Findings" above and the flat-method check in DOCUMENTATION).
+- The minimum slope raises the filled surface, but only slightly here: on the flat tiles the 99th percentile of the raise over a plain fill is about 0.1 m and the largest 0.2–0.3 m. Elevations and slopes read from the filled DEM carry that raise; QEHT reads them from the raw DEM.
+- Native is about 3.4 times faster (0.10 s against 0.34 s per 0.25-million-cell tile, fill to directions).
+- The FABDEM clips are the Earth Engine export described under "Caveat" (about 3 % repeated rows and columns), the same as in the rest of this benchmark.
+
+**Scope.** The native tools cover the routing core: fill, D8 directions, Strahler order, channel networks with basins by Strahler threshold, and the upslope area of a point. They have no flow accumulation raster, no stream threshold by area, no pour-point snapping, no longest flow path or catchment characteristics, and nothing for road crossings, review or uncertainty. QEHT does not use them, so that the same code and results serve QGIS 3.22–4.x.

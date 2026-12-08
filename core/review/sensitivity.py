@@ -14,8 +14,10 @@ the run and re-measures every crossing:
 
 The base row is the run's own outlet measured on the run's routing, so it
 equals the package. The snap-radius and threshold variants snap the
-crossing's input point again; the flat-method variant snaps the run's
-outlet onto the other method's streams. Area is the contributing
+crossing's input point again, or the run's outlet when snapping the input
+point with the run's own settings does not reproduce it (crossings kept at
+a stored cell, such as reviewed candidates); the flat-method variant snaps
+the run's outlet onto the other method's streams. Area is the contributing
 area at the snapped outlet; the flow path is the longest flow length
 arriving there (the full-catchment longest flow path). `outlet_moved` is
 1 when the snapped outlet is more than one cell from the base outlet;
@@ -90,13 +92,15 @@ def _pct(v, base):
 
 def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids,
                          threshold_cells, snap_cells=5, flat_method="barnes", dem_error=None,
-                         base_direction=None, outlets_rc=None, progress=None):
+                         base_direction=None, outlets_rc=None, progress=None,
+                         other_direction=None):
     """-> (rows, summary).
 
     inputs_rc: input (pre-snap) cell of each crossing; uids: their IDs.
     dem_error: optional {uid: {"p10": (area, lfp), "p90": (area, lfp)}}.
     base_direction: the run's own D8 directions (decoded), to skip routing
-    the run's flat method again.
+    the run's flat method again; other_direction: the same for the other
+    flat method (1.3).
     outlets_rc: the run's outlet cells. With them the base is measured at
     the run's outlet (so it equals the package), the flat-method variant
     snaps that outlet onto the other method's streams, and the snap-radius
@@ -114,7 +118,7 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
     base_r = _Routing(filled, valid, cw, ch, flat_method, base_direction)
     if progress:
         progress(0.45, f"Routing with {other}")
-    other_r = _Routing(filled, valid, cw, ch, other)
+    other_r = _Routing(filled, valid, cw, ch, other, other_direction)
     if progress:
         progress(0.9, "Measuring crossings")
     variants = [
@@ -136,8 +140,16 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
                      "area_km2": ba, "d_area_pct": 0.0 if b else None, "lfp_length_m": bl,
                      "d_lfp_pct": 0.0 if b else None, "outlet_moved": 0, "outlet_lost": int(b is None)})
         mine = []
+        # The variants re-snap from where the run itself started. A crossing the run kept at
+        # a stored cell (a reviewed road-crossing candidate, a relinked package) was not
+        # snapped from its input point: snapping that point again, even with the run's own
+        # settings, can land a cell away and report a change no setting caused. Such
+        # crossings start every variant from the run's outlet instead.
+        from_outlet = orc is not None and b is not None and (
+            rc is None or (lambda m: m is None or m["cell"] != b["cell"])(
+                base_r.measure(rc, snap, thr, cell_km2)))
         for factor, setting, rt, sn, th in variants:
-            start = orc if (factor == "flat method" and orc is not None) else rc
+            start = orc if (orc is not None and (factor == "flat method" or from_outlet)) else rc
             m = rt.measure(start, sn, th, cell_km2)
             moved = 0
             if m and b:

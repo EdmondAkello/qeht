@@ -342,6 +342,21 @@ def test_pipeline():
         snap_radius_cells=3, stream_mask=extract_streams(g["accum"], valid, threshold_cells=100)),
         ExchangeError)
     check("two points snapping to one cell are refused", msg is not None and "same" in msg, msg or "")
+    # 1.3: structure on site is the user's record, separate from status
+    from ..core.interop.heas_exchange import site_status
+    check("site_status: yes / no / unknown, never inferred",
+          [site_status(v) for v in ("Yes", " y", "existing", 1, "no", "FALSE", 0, None, "", "maybe")]
+          == ["yes", "yes", "yes", "yes", "no", "no", "no", "unknown", "unknown", "unknown"])
+    pts3 = [dict(x=gt[0] + (20 + 0.5) * cs + 12.0, y=gt[3] - (20 + 0.5) * cs + 3.0, fid=1,
+                 source_id=None, on_site="yes", site_ref=" C-12 "),
+            dict(x=gt[0] + (38 + 0.5) * cs + 4.0, y=gt[3] - (25 + 0.5) * cs + 11.0, fid=2,
+                 source_id=None)]
+    cr3 = build_exchange_records(g["direction"], g["valid"], g["accum"], g["dem"], g["gt"], pts3,
+                                 snap_radius_cells=3,
+                                 stream_mask=extract_streams(g["accum"], valid, threshold_cells=100))[0]
+    st3 = {a["outlet_id"]: (a["structure_on_site"], a["structure_ref"], a["status"]) for _, a in cr3}
+    check("crossings carry structure_on_site / structure_ref; status stays 'existing'",
+          st3 == {1: ("yes", "C-12", "existing"), 2: ("unknown", None, "existing")}, str(st3))
 
 
 def _golden_package(path):

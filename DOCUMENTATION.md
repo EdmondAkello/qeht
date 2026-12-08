@@ -75,7 +75,7 @@ The dependency direction is strict and one-way: `processing_provider` imports `c
 
 ## 3. Processing algorithms
 
-QEHT registers 26 algorithms under the "Engineering Hydrology" provider.
+QEHT registers 27 algorithms under the "Engineering Hydrology" provider. The plugin also adds a *Raster › QEHT Engineering Hydrology* menu and two Raster-toolbar buttons (the pipeline, with the main tools on its arrow, and the user guide).
 
 | Algorithm | Commercial reference analogue |
 |---|---|
@@ -105,6 +105,11 @@ QEHT registers 26 algorithms under the "Engineering Hydrology" provider.
 | Review fill depressions | none — depression table and road flags (Section 4.33) |
 | Review register and crossing sheets | none — consolidated findings and per-crossing pages (Section 4.33) |
 | Crossing sensitivity table | none — one-at-a-time sensitivity of area and flow path (Section 4.33) |
+| User guide (open) | none — opens the user guide installed with the plugin (Section 3.1) |
+
+### 3.1 Help and the bundled user guide (1.3)
+
+The user guide and technical manual ship inside the plugin as `help/user-guide.html` with its figures, so it opens offline. Every algorithm's `helpUrl()` points at its own section of that file (the map is `SECTIONS` in `processing_provider/guide.py`), so the **Help** button of each dialog opens the guide at the right place; the smoke test checks that every anchor exists. *User guide (open)* (group Help), the menu entry and the toolbar button open it at the start. When the file is missing (a development checkout without a build) the online documentation opens instead. `tools/guide/build_all.sh` rebuilds the guide, its figures (as JPEG, to keep the plugin zip small) and the PDF.
 
 Each is a `QgsProcessingAlgorithm` registered through a `QgsProcessingProvider`. Exposing the tools this way — rather than as bespoke dialogs — means they gain input validation, batch mode, the Graphical Modeler, the history log, and `processing.run()` scriptability at no additional cost. Chaining tools in the Modeler is much of a commercial hydrology extension's practical value, and this design reproduces it.
 
@@ -516,10 +521,12 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 
 - **Crossings:** proposed crossings are left out, because the coverage check delineates them against the embankment.
 - **Base:** the run's outlet cell, with area = (accumulation + 1) × cell area and the longest flow length arriving there. This equals the package.
-- **Variants:** the snap-radius variants (⌊r/2⌋ with a minimum of 1, and 2r with a minimum of 2) and the threshold variants (T/2 and 2T) snap the input point to the nearest stream cell within the radius, as in §4.8. The flat-method variant snaps the run's outlet onto the other method's streams, within the run's radius (at least 1 cell).
+- **Variants:** the snap-radius variants (⌊r/2⌋ with a minimum of 1, and 2r with a minimum of 2) and the threshold variants (T/2 and 2T) snap the input point to the nearest stream cell within the radius, as in §4.8. When snapping the input point with the run's own radius and threshold does not land on the run's outlet, the crossing was kept at a stored cell (a reviewed road-crossing candidate, a relinked package) and these variants start from the outlet instead; up to 1.2 they started from the input point and reported a change that no setting caused (1.3). The flat-method variant snaps the run's outlet onto the other method's streams, within the run's radius (at least 1 cell).
 - **Per variant:** d = 100 (v − v_base) / v_base for area and flow path. The outlet has moved when the snapped cell is more than one cell (Chebyshev) from the base outlet. The outlet is lost when no stream is in reach.
 - **DEM error:** P10 and P90 are copied from `unc_area_*` and `unc_lfp_*`.
 - **Summary:** max |d| over the variants, with the factor behind it.
+
+**Reuse of routings (1.3).** The pipeline passes the run's own flow direction to the flat-method check, and the other method's routing from the check to the sensitivity table, so each flat method is routed once per run instead of up to three times. The results are unchanged.
 
 **Sheets.** There is one HTML section per crossing, with a page break after each. The plan is framed on the crossing's catchment, flow path and outlet (at least 200 m wide, plus a margin) and clipped to the frame. A sensitivity table is shown when one is passed in.
 
@@ -544,6 +551,7 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 - **Erosion block (v0.14).** With an erosion folder, catchments carry `ero_*` soil loss, LS, ln(SPI), K/C/P, class shares, SDR and sediment fields and crossings carry `ero_*` ln(SPI), local terrain, class and impact fields; `erosion_json` in the metadata records the mode, factor sources and proxy flags, schemes, weights and SDR model. Additive under `qeht-heas-1`.
 - **Burn log (v0.14).** Give the breach log from "Burn crossings through embankments" and the package stores it as layer `burn_log`; `conditioning` appends a summary (breaches cut, volume) to the user-declared text and `conditioning_burn` holds it on its own.
 - **v0.15 additions (all additive).** Crossings: ch_slope_us/ds and lengths; with an erosion folder ero_sti_local and the deposition indicator. Catchments: shape and network indices, HSG shares and sources, curve number / Rational C / land-cover block. Flow paths: overland / channel segments. Layer `alignment_profile` with a road alignment. Metadata: alignment_source, alignment_step_m, sheet_cap_m, channel_slope_m, soil_hsg_source, soil_k_source, runoff_json. The golden fixture was regenerated; no existing value changed.
+- **Structure on site (1.3, additive).** Crossings: `structure_on_site` (yes / no / unknown) and `structure_ref`, read from the input layer's `on_site` / `site_ref` (or `structure_on_site` / `structure_ref`, or fields chosen in the tool) and normalised by `site_status()` in `core/interop/heas_exchange.py`; anything not recognisably yes or no is `unknown`. `status` keeps its values (`existing` = an input crossing of the run, `proposed` = found by the coverage check) and never implied a structure on the ground; reports now label it *input* / *proposed by QEHT*. Crossing candidates carry empty `on_site` (`unknown`) and `site_ref` columns for the review. Relink carries both fields.
 - **Road layers.** When built from a candidate layer, the package also holds `crossing_candidates` (every candidate, the audit trail) and, when a road is given, `road_alignment`. The crossings keep each candidate's outlet cell (no snapping), carry `chainage_m`, and are numbered along the chainage. Metadata records `crossing_source` and `chainage_start_m`.
 - **Implementation.** The file is written with the Python standard library (`sqlite3`, `struct`), so it is identical on every platform and testable without GDAL; the test suite validates it with GDAL's GeoPackage validator. `tests/fixtures/golden_exchange.gpkg` (synthetic DEM, three crossings: two nested on one valley, one on a tributary) is the shared contract fixture: QEHT asserts it reproduces the same attributes, HEAS asserts it imports with no field mapping.
 
@@ -554,6 +562,8 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 QEHT is validated at three levels.
 
 **Level 1 — synthetic analytic DEMs.** 28 pure-Python suites with 764 checks at 1.2.0, runnable on bare Python with NumPy (`tests/test_*.py`). They cover D8 encoding, distance weighting, fill spill levels, accumulation and catchments on analytic surfaces, the 10–85 conventions on an analytic profile, the slope domains, the polygon tracer, the v0.8.3 reference implementations (bit for bit), Barnes against a per-cell port of RichDEM, road crossings and burning, soils and USLE K, curve numbers, rainfall, erosion against the A14 study's tables, channel sections, Tc, the exports, mapped drainage, auto-clip, scenarios and the DEM-error field, and the package against its golden fixture.
+
+**QGIS 4.4 native tools (1.3).** On the 80 benchmark tiles, the native Wang & Liu fill and Flow direction agree with QEHT on sloping ground (stream F1 0.97–0.996) and part on flats (F1 0.79–0.96 by DEM); details in BENCHMARK.md.
 
 **QGIS level.** `tests/qgis_smoke.py` runs every Processing tool through `processing.run()` on the example DEM and checks outputs, `outlet_uid` consistency and the package (86 checks). `tests/qgis_e2e.py` runs the pipeline on a synthetic road site with known structure (25 checks). Both pass on QGIS 3.34, 3.44.15 and 4.2.3.
 

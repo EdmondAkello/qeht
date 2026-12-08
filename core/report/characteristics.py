@@ -27,6 +27,7 @@ CORE = [
     ("catch_relief_ratio", "catchments"),
     ("lfp_length_m", "flowpaths"), ("lfp_drop_m", "flowpaths"), ("lfp_slope", "flowpaths"),
     ("lfp_slope_1085", "flowpaths"),
+    ("structure_on_site", "crossings"), ("structure_ref", "crossings"),
 ]
 GROUPS = [
     ("flow path segments", [("lfp_overland_m", "flowpaths"), ("lfp_overland_slope", "flowpaths"),

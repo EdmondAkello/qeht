@@ -176,6 +176,12 @@ class BuildHeasExchangeAlgorithm(QehtAlgorithm):
         self.addParameter(QgsProcessingParameterField(
             ID_FIELD, "ID attribute (optional; blank = sequential IDs)",
             parentLayerParameterName=POINTS, optional=True))
+        self.addParameter(QgsProcessingParameterField(
+            "ONSITE_FIELD", "Structure on site attribute (yes / no; blank = a field named on_site "
+            "if there is one, else unknown)", parentLayerParameterName=POINTS, optional=True))
+        self.addParameter(QgsProcessingParameterField(
+            "SITE_REF_FIELD", "Structure reference attribute (blank = a field named site_ref, "
+            "if any)", parentLayerParameterName=POINTS, optional=True))
         self.addParameter(QgsProcessingParameterString(
             ID_PREFIX, "ID prefix (sequential IDs only; ignored with an ID attribute)",
             defaultValue="X", optional=True))
@@ -360,9 +366,21 @@ class BuildHeasExchangeAlgorithm(QehtAlgorithm):
         sheet_cap = (self.parameterAsDouble(parameters, "SHEET_CAP", context)
                      if "SHEET_CAP" in parameters else 100.0)
 
+        site_fields = {"on_site": [self.field_parameter(parameters, "ONSITE_FIELD", context)
+                                   if "ONSITE_FIELD" in parameters else None,
+                                   "on_site", "structure_on_site"],
+                       "site_ref": [self.field_parameter(parameters, "SITE_REF_FIELD", context)
+                                    if "SITE_REF_FIELD" in parameters else None,
+                                    "site_ref", "structure_ref"]}
+        extra = [f for f, _ in CANDIDATE_FIELDS]
+        extra += [f for names in site_fields.values() for f in names if f and f not in extra]
         points = self.read_pour_points(parameters, POINTS, context, info, feedback,
-                                       id_field=id_field,
-                                       extra_fields=[f for f, _ in CANDIDATE_FIELDS])
+                                       id_field=id_field, extra_fields=extra)
+        # structure on site (1.3): the chosen field, else on_site / structure_on_site
+        for pt in points:
+            for key, names in site_fields.items():
+                pt[key] = next((pt.get("attr_" + n) for n in names
+                                if n and pt.get("attr_" + n) not in (None, "")), None)
         extra_layers = []
         points, candidate_mode, all_points = self.candidate_selection(points, feedback, info.cell_width)
         if candidate_mode:

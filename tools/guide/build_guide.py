@@ -5,7 +5,8 @@
 <run folder> is a pipeline run with a kept package (package/design_hydrology.gpkg): its field
 dictionary becomes Appendix B. Appendix A is generated from the plugin's own parameter
 definitions, so QGIS must be importable (run with the Python QGIS uses). The output folder
-(default qeht/docs/user-guide) gets user-guide.html and figures/ with the figures it uses.
+(default qeht/help, which ships in the plugin zip and is what every tool's Help button opens) gets
+user-guide.html and figures/ with the figures it uses.
 Render the PDF with render_pdf.js.
 """
 
@@ -13,7 +14,6 @@ import datetime
 import html
 import os
 import re
-import shutil
 import sqlite3
 import sys
 
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(REPO))
 
-GROUPS = ["Workflow", "Terrain and drainage", "Road drainage", "Soils and erosion", "Interoperability"]
+GROUPS = ["Workflow", "Terrain and drainage", "Road drainage", "Soils and erosion", "Interoperability", "Review"]
 LAYERS = ["crossings", "catchments", "flowpaths"]
 
 
@@ -98,6 +98,23 @@ def appendix_fields(run):
     return "\n".join(parts)
 
 
+def _to_jpeg(src, dst, width=1400, quality=80):
+    """The guide ships inside the plugin zip, so figures go in as JPEG at screen resolution."""
+    from PIL import Image
+    im = Image.open(src)
+    if im.mode in ("RGBA", "LA", "P"):
+        im = im.convert("RGBA")
+        bg = Image.new("RGB", im.size, "white")
+        bg.paste(im, mask=im.split()[-1])
+        im = bg
+    else:
+        im = im.convert("RGB")
+    if im.width > width:
+        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+    im.save(dst, "JPEG", quality=quality, optimize=True, progressive=True)
+    return dst
+
+
 def main(run, figs, out):
     src = open(os.path.join(HERE, "user_guide_src.html"), encoding="utf-8").read()
     v = version()
@@ -110,8 +127,11 @@ def main(run, figs, out):
     missing = [f for f in used if not os.path.exists(os.path.join(figs, f))]
     if missing:
         sys.exit("missing figures: " + ", ".join(missing))
+    for name in os.listdir(os.path.join(out, "figures")):  # drop figures of an earlier build
+        os.remove(os.path.join(out, "figures", name))
     for f in used:
-        shutil.copy2(os.path.join(figs, f), os.path.join(out, "figures", f))
+        jpg = _to_jpeg(os.path.join(figs, f), os.path.join(out, "figures", f[:-4] + ".jpg"))
+        doc = doc.replace(f"figures/{f}", f"figures/{os.path.basename(jpg)}")
     with open(os.path.join(out, "user-guide.html"), "w", encoding="utf-8") as f:
         f.write(doc)
     print(f"wrote {out}/user-guide.html (QEHT {v}, {len(used)} figures)")
@@ -121,4 +141,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) < 2:
         sys.exit(__doc__)
-    main(a[0], a[1], a[2] if len(a) > 2 else os.path.join(REPO, "docs", "user-guide"))
+    main(a[0], a[1], a[2] if len(a) > 2 else os.path.join(REPO, "help"))

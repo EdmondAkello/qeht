@@ -105,7 +105,7 @@ def _lines(geom):
 
 def plan_svg(package_path, tables, width=1040, height=560, background=None):
     """Schematic plan: catchment outlines, longest flow paths, road and
-    crossings (existing blue, proposed orange), north arrow and scale bar."""
+    crossings (input blue, proposed orange), north arrow and scale bar."""
     layers = {}
     for name in ("catchments", "flowpaths", "crossings", "road_alignment", "sag_points"):
         if name in tables:
@@ -233,7 +233,7 @@ def build_report(package_path, title=None, extra=None):
                                 else "") + ". Drawn to scale.</figcaption></figure>")
 
     # crossing schedule
-    show = [c for c in ("outlet_uid", "status", "chainage_m", "area_km2", "lfp_length_m",
+    show = [c for c in ("outlet_uid", "status", "structure_on_site", "chainage_m", "area_km2", "lfp_length_m",
                         "lfp_slope_1085", "catch_slope_horn", "cn_export", "rain_zone", "map_mm",
                         "flat_sensitive") if c in cols]
     num = {"chainage_m", "area_km2", "lfp_length_m", "lfp_slope_1085", "catch_slope_horn",
@@ -242,7 +242,7 @@ def build_report(package_path, title=None, extra=None):
     for r in rows:
         d = {c: _fmt(r.get(c)) for c in show}
         d["status"] = (f"<span class='tag {'p' if r.get('status') == 'proposed' else 'e'}'>"
-                       f"{_e(r.get('status') or 'existing')}</span>")
+                       f"{'proposed by QEHT' if r.get('status') == 'proposed' else 'input'}</span>")
         if r.get("flat_sensitive"):
             d["flat_sensitive"] = "<span class='flag'>check</span>"
         elif "flat_sensitive" in show:

@@ -19,6 +19,8 @@ import os
 import shutil
 import time
 
+import numpy as np
+
 from qgis.core import (
     QgsProcessing, QgsProcessingException, QgsProcessingMultiStepFeedback,
     QgsProcessingParameterRasterLayer, QgsProcessingParameterFeatureSource,
@@ -426,9 +428,16 @@ class HydrologyPipelineAlgorithm(QehtAlgorithm):
         rc = [(int((c["outlet_y"] - gt[3]) // gt[5]), int((c["outlet_x"] - gt[0]) // gt[1]))
               for c in crs_rows]
         flat = {}
+        # the run's own directions were routed on this filled DEM: reuse them, and keep the
+        # other method's routing for the sensitivity table (1.3; each saves a full routing)
+        from ..core.grid import decode_d8
+        d8r, _, _ = read_dem(R("flow_direction.tif"))
+        run_dir = np.where(fvalid, decode_d8(d8r.astype(int)), -1)
+        del d8r
+        routed = {("barnes" if flat_idx == 1 else "toward"): run_dir}
         if rc:
             res_f = flat_method_sensitivity(filled, fvalid, finfo.cell_width, finfo.cell_height, rc,
-                                            stream_threshold_cells=thr)
+                                            stream_threshold_cells=thr, directions=routed)
             flat = {c["outlet_uid"]: r for c, r in zip(crs_rows, res_f)}
             n_f = sum(1 for r in flat.values() if r.get("flat_sensitive"))
             if n_f:
@@ -448,16 +457,14 @@ class HydrologyPipelineAlgorithm(QehtAlgorithm):
             fb.setProgressText("Crossing sensitivity table")
             from .alg_crossing_sensitivity import run_sensitivity
             from ..core.review.sensitivity import write_csv, by_uid, SUMMARY_FIELDS
-            from ..core.grid import decode_d8
-            d8r, _, _ = read_dem(R("flow_direction.tif"))
-            sens_rows, sens_sum = run_sensitivity(package, filled, fvalid, finfo,
-                                                  decode_d8(d8r.astype(int)))
-            del d8r
+            sens_rows, sens_sum = run_sensitivity(package, filled, fvalid, finfo, run_dir,
+                                                  directions=routed)
             sens_by = by_uid(sens_rows)
             outputs["Crossing sensitivity"] = write_csv(
                 sens_rows, os.path.join(d["tables"], "crossing_sensitivity.csv"))
             write_csv(sens_sum, os.path.join(d["tables"], "crossing_sensitivity_summary.csv"),
                       SUMMARY_FIELDS)
+        del routed, run_dir
 
         # 7b. review: fill depressions and the review register (1.2) ------------------
         fb.setProgressText("Review register")

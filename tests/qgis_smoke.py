@@ -63,9 +63,10 @@ def main(in_qgis=False):
         reg.addProvider(QehtProvider())
     algs = sorted(a.id() for a in reg.providerById("qeht").algorithms())
     print("QEHT algorithms:", ", ".join(algs))
-    check("provider loads with 26 algorithms incl. exchange, crossings, burn, relink, soils, "
-          "erosion, alignment profile, pipeline, run report, prepare DEM, review tools",
-          len(algs) == 26 and all(a in algs for a in ("qeht:alignmentprofile", "qeht:drainagecoverage",
+    check("provider loads with 27 algorithms incl. exchange, crossings, burn, relink, soils, "
+          "erosion, alignment profile, pipeline, run report, prepare DEM, review tools, user guide",
+          len(algs) == 27 and all(a in algs for a in ("qeht:alignmentprofile", "qeht:drainagecoverage",
+              "qeht:userguide",
               "qeht:reviewdepressions", "qeht:reviewpackage", "qeht:crossingsensitivity",
               "qeht:preparedem", "qeht:exportpackage", "qeht:autoclip", "qeht:demuncertainty",
               "qeht:hydrologypipeline", "qeht:runreport",
@@ -74,6 +75,7 @@ def main(in_qgis=False):
               "qeht:erosioncorridor")))
 
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _check_help(reg, here, processing)
     dem = os.path.join(here, "examples", "example_dem.tif")
     geo_dem = os.path.join(here, "examples", "synthetic_dem.tif")
     tmp = tempfile.mkdtemp(prefix="qeht_smoke_")
@@ -1072,6 +1074,29 @@ def main(in_qgis=False):
     check("run report tool on any package (+ characteristics CSV)",
           os.path.exists(r5["OUTPUT"]) and os.path.exists(r5["CSV"]))
 
+    # 1.3: structure on site, read from a pour-point attribute (auto-detected name and chosen field)
+    src = QgsVectorLayer(ptsfile, "p", "ogr")
+    site = QgsVectorLayer(f"Point?crs={src.crs().authid()}&field=culvert:string&field=on_site:string"
+                          "&field=inv:string", "site", "memory")
+    fs = []
+    for k, f0 in enumerate(src.getFeatures()):
+        f = QgsFeature(site.fields())
+        f.setGeometry(f0.geometry())
+        f["culvert"] = f0["culvert"]
+        f["on_site"] = ["Yes", "no", ""][k % 3]
+        f["inv"] = f"INV-{k}"
+        fs.append(f)
+    site.dataProvider().addFeatures(fs)
+    r6 = processing.run("qeht:buildheasexchange", {
+        "FDR": out("fdr.tif"), "FAC": out("fac.tif"), "RAW_DEM": dem, "POINTS": site,
+        "ID_FIELD": "culvert", "SITE_REF_FIELD": "inv", "SNAP": 5, "SNAP_THRESHOLD": 200,
+        "OUTPUT": out("site.gpkg")})
+    sv = {c["outlet_uid"]: (c["structure_on_site"], c["structure_ref"], c["status"])
+          for c in gpkg.read_table(r6["OUTPUT"], "crossings", with_geometry=False)}
+    check("structure on site from on_site (auto) and a chosen reference field; status unchanged",
+          sorted(sv.values()) == [("no", "INV-1", "existing"), ("unknown", "INV-2", "existing"),
+                                  ("yes", "INV-0", "existing")], str(sv))
+
     print("\n" + ("ALL QGIS SMOKE CHECKS PASSED" if not FAILURES
                   else f"{len(FAILURES)} FAILURE(S): " + "; ".join(FAILURES)))
     print("outputs in", tmp)
@@ -1084,6 +1109,35 @@ def main(in_qgis=False):
         sys.stderr.flush()
         os._exit(rc)
     return rc
+
+
+def _check_help(reg, here, processing):
+    """1.3: every tool's Help button opens its own section of the installed guide."""
+    import re
+    from urllib.parse import urlparse, unquote
+    from ..processing_provider import guide as G
+    os.environ["QEHT_NO_BROWSER"] = "1"
+    html = os.path.join(here, "help", "user-guide.html")
+    ids = set(re.findall(r'id="([^"]+)"', open(html, encoding="utf-8").read())) if os.path.exists(html) else set()
+    algs = reg.providerById("qeht").algorithms()
+    bad = []
+    for a in algs:
+        url = a.helpUrl()
+        u = urlparse(url)
+        if a.name() not in G.SECTIONS or u.scheme != "file" or not os.path.samefile(unquote(u.path), html):
+            bad.append(f"{a.name()}: {url}")
+        elif G.SECTIONS[a.name()] and u.fragment not in ids:
+            bad.append(f"{a.name()}: no #{u.fragment}")
+    check("user guide installed; every tool's Help opens an existing section of it",
+          bool(ids) and not bad, "; ".join(bad[:5]))
+    r = processing.run("qeht:userguide", {})
+    check("User guide tool returns the installed guide",
+          r["GUIDE"].startswith("file://") and r["GUIDE"].endswith("help/user-guide.html"), r["GUIDE"])
+    from .. import plugin as P
+    plug = P.QehtPlugin(None)
+    check("plugin shell: every menu and toolbar tool exists",
+          all(reg.algorithmById(t[0]) is not None for t in P.TOOLS if t[0]) and plug.provider is None
+          and P.TOOLS[0][0] == "qeht:hydrologypipeline")
 
 
 if __name__ == "__main__":

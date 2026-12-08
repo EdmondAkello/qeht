@@ -170,6 +170,17 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
             add("info", "coverage", uid, ch, "Proposed crossing from the coverage check",
                 c.get("proposed_reason") or "", "Adopt or delete it, then Renumber and relink.")
 
+    # structure on site (1.3): an input crossing is not necessarily a structure on the ground
+    unknown = [c.get("outlet_uid") for c in crossings
+               if c.get("status") != "proposed" and "structure_on_site" in c
+               and (c.get("structure_on_site") or "unknown") == "unknown"]
+    if unknown:
+        add("info", "structure", "", None, "No structure-on-site record",
+            f"{len(unknown)} input crossing(s) without a yes / no record of a structure on the "
+            "ground: " + ", ".join(str(u) for u in unknown[:20]) + (" …" if len(unknown) > 20 else ""),
+            "Record on_site (yes / no) and site_ref in the crossings or candidates layer and run "
+            "again, so the design file separates existing structures from new ones.")
+
     for d in depressions or []:
         if not d.get("flag"):
             continue

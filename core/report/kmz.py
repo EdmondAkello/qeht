@@ -8,7 +8,7 @@ every text escaped). The caller supplies `to_wgs84(points) -> points`, a
 transformation from the package CRS to longitude / latitude (OSR in the
 processing layer), so this module never reprojects.
 
-Folders: run record, crossings (existing blue, proposed orange; one card
+Folders: run record, crossings (input blue, proposed orange; one card
 per crossing with location, catchment, flow path, time of concentration,
 runoff, channel and erosion values), catchments (translucent, labelled),
 longest flow paths, road with kilometre posts, coverage findings, sag
@@ -298,7 +298,12 @@ def crossing_card(c, ca, fp, md):
     status = c.get("status") or "existing"
     col = C["proposed"] if status == "proposed" else C["existing"]
     b = badge("Proposed - " + (c.get("proposed_reason") or "").replace("_", " ")
-              if status == "proposed" else "Existing", col)
+              if status == "proposed" else "Input crossing", col)
+    site = c.get("structure_on_site")
+    if site:
+        b += badge({"yes": "Structure on site", "no": "No structure on site"}.get(
+            site, "Structure on site: not recorded"),
+            {"yes": C["ok"], "no": C["warn"]}.get(site, C["grey"]))
     if c.get("xs_quality"):
         b += badge(f"Channel section: {c['xs_quality']}",
                    {"high": C["ok"], "medium": C["warn"], "low": C["bad"]}[c["xs_quality"]])
@@ -318,9 +323,11 @@ def crossing_card(c, ca, fp, md):
         ("Snapped by", fmt(c.get("snap_dist_m"), 1, "m")),
         ("Strahler order", fmt(c.get("stream_order"))),
         ("Source ID", c.get("source_id")),
+        ("Structure on site", (c.get("structure_on_site") or "") +
+         (f" ({c['structure_ref']})" if c.get("structure_ref") else "") or None),
         ("Nearest mapped waterway", f"{c.get('map_river_name') or 'unnamed'} "
          f"({fmt(c.get('map_river_dist_m'), 1, 'm')})" if _has(c.get("map_river_dist_m")) else None),
-        ("Nearest existing crossing", f"{c['nearest_uid']} ({fmt(c.get('nearest_m'), 1, 'm')})"
+        ("Nearest input crossing", f"{c['nearest_uid']} ({fmt(c.get('nearest_m'), 1, 'm')})"
          if c.get("nearest_uid") else None)])
     cat = rows_table([
         ("Area", fmt(ca.get("area_km2"), 4, "km²")),
@@ -389,7 +396,7 @@ def crossing_card(c, ca, fp, md):
 
 
 def run_card(md, n_ex, n_prop, title):
-    rows = [("Crossings", f"{n_ex} existing" + (f" + {n_prop} proposed" if n_prop else "")),
+    rows = [("Crossings", f"{n_ex} input" + (f" + {n_prop} proposed by QEHT" if n_prop else "")),
             ("DEM", md.get("dem_source")), ("Preparation", md.get("dem_prep") or None),
             ("CRS", f"EPSG:{md.get('crs_epsg')} {md.get('crs_name') or ''}".strip()),
             ("Cell size", f"{md.get('cell_size_m')} m"), ("Flat method", md.get("flat_method")),
@@ -467,7 +474,7 @@ def build_kml(pkg, to_wgs84, title=None, relief=None):
             if v)
         items.append(placemark(r["outlet_uid"], "x_proposed" if r.get("status") == "proposed"
                                else "x_existing", point_geom(p), crossing_card(r, a, f, md), snip))
-    folders.append(folder("1 · Crossings (existing blue, proposed orange)", items, open_=True))
+    folders.append(folder("1 · Crossings (input blue, proposed orange)", items, open_=True))
     # catchments
     items = []
     for uid, a in ca.items():
@@ -553,7 +560,7 @@ def build_kml(pkg, to_wgs84, title=None, relief=None):
                                         f"Ch {chainage(r.get('chainage_m'))}", "", rows_table([
                                             ("Area", fmt(r.get("area_km2"), 4, "km²")),
                                             ("Proposed crossing", r.get("uid")),
-                                            ("Nearest existing", r.get("nearest_uid")),
+                                            ("Nearest input crossing", r.get("nearest_uid")),
                                             ("Finding", r.get("note"))])), r.get("note") or ""))
         for r in sags:
             p = to_wgs84([r["_geom"]])[0]
@@ -709,12 +716,12 @@ def legend_png(proposed=True, coverage=True, flats=True, sti=True):
     if plt is None:
         return None
     from matplotlib.patches import FancyBboxPatch, Rectangle
-    entries = [("Crossings", None), ("circle", C["existing"], "Existing crossing")]
+    entries = [("Crossings", None), ("circle", C["existing"], "Input crossing")]
     if proposed:
-        entries.append(("circle", C["proposed"], "Proposed crossing"))
-    entries += [("Catchments", None), ("fill", C["existing"], "Catchment (existing)")]
+        entries.append(("circle", C["proposed"], "Proposed by QEHT"))
+    entries += [("Catchments", None), ("fill", C["existing"], "Catchment (input crossing)")]
     if proposed:
-        entries.append(("fill", C["proposed"], "Catchment (proposed)"))
+        entries.append(("fill", C["proposed"], "Catchment (proposed by QEHT)"))
     entries += [("Lines", None), ("line", C["lfp"], "Longest flow path"),
                 ("road", C["road"], "Road alignment"), ("square", C["kmpost"], "Kilometre post")]
     if coverage:

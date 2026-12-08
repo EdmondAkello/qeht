@@ -182,12 +182,15 @@ def build_sheets(package_path, register=(), extra=None, depressions=(), title=No
         uid = c.get("outlet_uid")
         k, fp = catch.get(uid, {}), fps.get(uid, {})
         head = (f"<h1>{_e(uid)}</h1><p class='sub'>{_e(title)} · chainage "
-                f"{_fmt(c.get('chainage_m'))} m · {_e(c.get('status') or 'existing')} · QEHT "
+                f"{_fmt(c.get('chainage_m'))} m · {'proposed by QEHT' if c.get('status') == 'proposed' else 'input crossing'} · QEHT "
                 f"{_e(md.get('qeht_version'))} · run {_e(md.get('run_utc'))} · generated {gen}</p>")
         loc = [("Crossing ID", _e(c.get("crossing_id"))),
                ("Outlet x, y", f"{_fmt(c.get('outlet_x'))}, {_fmt(c.get('outlet_y'))}"),
                ("Snapped from input (m)", _fmt(c.get("snap_dist_m"))),
                ("Stream order at outlet", _fmt(c.get("stream_order"))),
+               ("Structure on site", _e((c.get("structure_on_site") or "") +
+                                        (f" ({c['structure_ref']})" if c.get("structure_ref") else ""))
+                or "–"),
                ("Link", f"{_e(c.get('link_method'))} ({_fmt(c.get('link_confidence'))})")]
         if c.get("status") == "proposed":
             loc.append(("Proposed because", _e(c.get("proposed_reason"))))

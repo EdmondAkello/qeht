@@ -26,7 +26,9 @@ Method
 4. Recommendation, not deletion (decision D3): in each cluster the most
    downstream candidate (largest contributing area) gets recommended = 1.
    Every candidate is written with status = 'candidate'; the engineer sets
-   accepted / rejected.
+   accepted / rejected. on_site = 'unknown' and an empty site_ref are there
+   for the reviewer to record whether a structure exists on the ground
+   (yes / no) and its inventory reference (1.3).
 
 No QGIS imports, no GDAL.
 """
@@ -47,6 +49,7 @@ CANDIDATE_FIELDS = [
     ("side_in", "text"), ("side_out", "text"),
     ("dist_prev_m", "real"), ("alignment_part", "int"),
     ("outlet_x", "real"), ("outlet_y", "real"), ("outlet_row", "int"), ("outlet_col", "int"),
+    ("on_site", "text"), ("site_ref", "text"),
 ]
 
 PARALLEL_FIELDS = [
@@ -295,6 +298,7 @@ def find_crossing_candidates(direction, valid, accumulation, stream_mask, geotra
     for q, a in enumerate(raw):
         attrs = {k: v for k, v in a.items() if not k.startswith("_") and k not in ("x", "y")}
         attrs.update(cand_id=f"{prefix}{q + 1:0{width}d}", status="candidate",
+                     on_site="unknown", site_ref=None,
                      recommended=int(best[a["cluster_id"]][1] == q),
                      dist_prev_m=None if prev is None else a["chainage_m"] - prev)
         prev = a["chainage_m"]

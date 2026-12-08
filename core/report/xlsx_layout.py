@@ -79,6 +79,9 @@ CHARACTERISTICS = [
     ("flat_moved", "extra", "Channel moves with flat method", "0/1", "0"),
     ("xs_quality", "crossings", "Channel section quality", "", None),
     ("map_agrees", "crossings", "Agrees with mapped drainage", "0/1", "0"),
+    # 14. structure on site (1.3; appended so earlier columns keep their place)
+    ("structure_on_site", "crossings", "Structure on site", "yes/no/unknown", None),
+    ("structure_ref", "crossings", "Structure reference", "", None),
 ]
 
 TC = [
@@ -103,7 +106,7 @@ TC = [
 COVERAGE = [
     ("issue", "Finding", "", None), ("chainage_m", "Chainage", "m", "0.0"),
     ("chainage_to_m", "To chainage", "m", "0.0"), ("area_km2", "Area", "km²", "0.0000"),
-    ("uid", "Proposed / flagged crossing", "", None), ("nearest_uid", "Nearest existing", "", None),
+    ("uid", "Proposed / flagged crossing", "", None), ("nearest_uid", "Nearest input crossing", "", None),
     ("nearest_m", "Distance to it", "m", "0.0"), ("note", "Note", "", None),
 ]
 
