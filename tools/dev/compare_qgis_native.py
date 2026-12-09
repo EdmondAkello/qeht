@@ -11,11 +11,11 @@ Native chain (as the QGIS 4.4 docs present it): Fill sinks (Wang & Liu, MIN_SLOP
 -> Flow direction. Native QGIS has no flow accumulation tool, so the native directions are
 counted with QEHT's D8 accumulation (checked against native Upslope area, D8, on a subset).
 """
-import json, os, sys, time, glob
+import json, os, sys, time, glob, tempfile
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, "/q")
 import numpy as np
-from qgis.core import QgsApplication, QgsPointXY, QgsCoordinateReferenceSystem, QgsProcessingFeedback
+from qgis.core import QgsApplication, QgsProcessingFeedback
 app = QgsApplication([], False); app.initQgis()
 sys.path.append("/usr/share/qgis/python/plugins")
 from processing.core.Processing import Processing; Processing.initialize()
@@ -27,7 +27,7 @@ from qeht.core.flow.direction import d8_direction
 from qeht.core.flow.accumulation import flow_accumulation
 from qeht.core.raster import read_dem
 
-TMP = "/tmp/cmp"; os.makedirs(TMP, exist_ok=True)
+TMP = tempfile.mkdtemp(prefix="qeht_cmp_")
 FB = QgsProcessingFeedback()
 
 
@@ -84,7 +84,7 @@ def run_tile(path, variant, rng, check_upslope):
     out["qeht_unrouted_pct"] = 0.0
     # native: Wang & Liu fill (default min slope) then native flow direction
     t = time.perf_counter()
-    r = processing.run("native:fillsinkswangliu", {"INPUT": path, "MIN_SLOPE": 0.01,
+    processing.run("native:fillsinkswangliu", {"INPUT": path, "MIN_SLOPE": 0.01,
                        "OUTPUT_FILLED_DEM": f"{TMP}/wl.tif", "OUTPUT_FLOW_DIRECTIONS": f"{TMP}/wl_fd.tif"}, feedback=FB)
     t_fill = time.perf_counter() - t
     na, t_dir = native_dir(f"{TMP}/wl.tif")
