@@ -178,7 +178,9 @@ def ponding_sags(profile, existing, search_m=50.0, smooth_m=30.0, min_depth_m=0.
     crossing or an existing crossing is a drainage crossing, not a sag."""
     stream_ch = [r["chainage_m"] for r in profile if r.get("stream") == 1]
     ex_ch = [c for _, c in existing if c is not None]
-    near = lambda c, lst: any(abs(c - x) <= float(search_m) for x in lst)
+
+    def near(c, lst):
+        return any(abs(c - x) <= float(search_m) for x in lst)
     return [s for s in sag_points(profile, smooth_m, min_depth_m)
             if not near(s["chainage_m"], stream_ch) and not near(s["chainage_m"], ex_ch)]
 

@@ -141,7 +141,9 @@ def burn_crossings(dem, valid, geotransform, crossings, half_length_m=30.0,
                 cut = out[r, c] - grade
                 out[r, c] = grade
                 cut_max = max(cut_max, cut); cut_sum += cut; n += 1
-        centre = lambda r, c: (gt[0] + (c + 0.5) * gt[1], gt[3] + (r + 0.5) * gt[5])
+
+        def centre(r, c):
+            return (gt[0] + (c + 0.5) * gt[1], gt[3] + (r + 0.5) * gt[5])
         entry.update(cells=n, max_cut_m=cut_max, total_cut_m3=cut_sum * cw * ch,
                      z_up=float(zu), z_down=float(z_end), length_m=length,
                      path=[centre(r, c) for r, c in cells])

@@ -82,7 +82,8 @@ class DrainageCoverageAlgorithm(QehtAlgorithm):
             "FLATS_OUT", "Flat stretches", QgsProcessing.SourceType.TypeVectorLine))
 
     def processAlgorithm(self, parameters, context, feedback):
-        P = lambda k: self.parameterAsDouble(parameters, k, context)
+        def P(k):
+            return self.parameterAsDouble(parameters, k, context)
         raw, rv, info = read_dem(self.raster_path(parameters, "RAW_DEM", context))
         raw = np.where(rv, raw, np.nan)
         d8, dv, di = read_dem(self.raster_path(parameters, "FDR", context))

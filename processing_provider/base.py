@@ -429,7 +429,9 @@ class QehtAlgorithm(QgsProcessingAlgorithm):
         elif sg_dir or sand_r:
             soilgrids_units = self.parameterAsEnum(parameters, P + "_RASTER_UNITS", context) == 0 \
                 if has(P + "_RASTER_UNITS") else True
-            read = lambda p, rs="bilinear": warp_to_grid(p, info, resampling=rs)[0]
+
+            def read(p, rs="bilinear", info=info):
+                return warp_to_grid(p, info, resampling=rs)[0]
             arrays = {}
             used = []
             if sg_dir:

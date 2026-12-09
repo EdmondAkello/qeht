@@ -199,8 +199,9 @@ class ErosionCorridorAlgorithm(QehtAlgorithm):
             psl = np.array([np.nan if r["slope_long_pct"] is None else r["slope_long_pct"]
                             for r in prof])
 
-            def slope_at(ch):
+            def _profile_slope(ch, pch=pch, psl=psl):
                 return psl[np.abs(pch[None, :] - np.asarray(ch)[:, None]).argmin(axis=1)]
+            slope_at = _profile_slope
             src = "alignment profile on the raw DEM (centred difference)"
         half = self.parameterAsDouble(parameters, "HALF_WIDTH", context)
         off = self.parameterAsDouble(parameters, "OFFSET_STEP", context)

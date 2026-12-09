@@ -118,7 +118,9 @@ class RenumberRelinkAlgorithm(QehtAlgorithm):
             x, y = g.GetX(), g.GetY()
             fid = int(f.GetFID())
             names = [f.GetFieldDefnRef(k).GetName() for k in range(f.GetFieldCount())]
-            get = lambda n: (f.GetField(n) if n in names and f.IsFieldSetAndNotNull(n) else None)
+
+            def get(n, f=f, names=names):
+                return f.GetField(n) if n in names and f.IsFieldSetAndNotNull(n) else None
             ox, oy, uid = get("outlet_x"), get("outlet_y"), get("outlet_uid")
             unmoved = (ox is not None and oy is not None
                        and abs(ox - x) < 1e-6 and abs(oy - y) < 1e-6)
@@ -227,7 +229,9 @@ class RenumberRelinkAlgorithm(QehtAlgorithm):
                     a["proposed_reason"] = o.get("reason")
             cr += c1; ca += a1; fp += f1; issues += iss; id_info = info_
         id_info = dict(id_info, id_scheme="sequential", id_prefix=prefix, id_order=order)
-        key = lambda t: (t[1].get("status") == "proposed", t[1]["outlet_uid"])
+
+        def key(t):
+            return (t[1].get("status") == "proposed", t[1]["outlet_uid"])
         cr.sort(key=key); ca.sort(key=key); fp.sort(key=key)
         for m in issues:
             feedback.pushWarning(m)
