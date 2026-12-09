@@ -3,7 +3,7 @@
 All notable changes to QEHT are recorded here. Versions follow the
 development history of the numerical core and Processing tools.
 
-## [1.3.0] — 2026-12-08
+## [1.3.0] — 2026-12-09
 ### Added
 - **Help button and bundled user guide.** The user guide and technical manual ship with the plugin (`help/user-guide.html`, figures as JPEG). Every tool's **Help** button opens it offline at that tool's section (`processing_provider/guide.py`; `helpUrl()` in the shared base). New *User guide (open)* tool (group Help), a *Raster › QEHT Engineering Hydrology* menu with the main tools, and two Raster-toolbar buttons: QEHT (the pipeline on a click, the main tools on its arrow) and the user guide. Without the `help` folder (a development checkout) Help opens the online documentation.
 - **Structure on site.** `status = existing` means an input crossing of the run (a pour point or an accepted candidate), not a structure on the ground. Crossings gain `structure_on_site` (yes / no / unknown; never inferred) and `structure_ref`, read from `on_site` / `site_ref` (or `structure_on_site` / `structure_ref`) in the pour-point or candidates layer, or from fields chosen in *Build design hydrology package* (*Structure on site attribute*, *Structure reference attribute*). Crossing candidates carry empty `on_site` / `site_ref` columns for the review; relink keeps both. Crossing sheets, KMZ cards, the run report schedule, the characteristics table and the workbook (two columns appended at the end, so earlier columns keep their place) show them, and labels now read *input crossing* / *proposed by QEHT*. The review register adds one info line listing input crossings without a record. Additive under `qeht-heas-1` (`golden_diff`: two fields added, none removed or changed).
@@ -16,7 +16,7 @@ development history of the numerical core and Processing tools.
 - **Sensitivity table: crossings kept at a stored cell.** The snap-radius and threshold variants re-snapped the crossing's input point. For a crossing the run did not snap from that point (a reviewed road-crossing candidate keeps its outlet cell), re-snapping with the run's own settings could land a cell or more away, and the table reported a change that no setting caused (on the demonstration road, +0.05 % at X014 for every variant; in the new test, 37 %). These variants now start from the run's outlet when snapping the input point does not reproduce it.
 ### Tests
 - `tests/test_review.py`: stored-cell variants report no change; the structure-record info line. `tests/test_interop.py`: `site_status()` and the structure fields on crossings. Golden fixture regenerated (two crossing fields added). QGIS smoke: the help anchors of every tool, the User guide tool, the plugin menu tools, structure on site from an auto-detected and a chosen field (27 algorithms).
-- Tested: 28 pure suites (768 checks); QGIS smoke 90/90 and end-to-end 25/25 on QGIS 3.44.16, 4.2.3 and 4.4.0; Bandit clean.
+- Tested: 28 pure suites (768 checks); QGIS smoke 90/90 and end-to-end 25/25 on QGIS 3.44.16, 4.2.3 and 4.4.0; Bandit clean on the whole repository as CI scans it (`tools/dev/compare_qgis_native.py` now uses a private temporary folder instead of a fixed `/tmp` path, Bandit B108).
 
 ### Documentation
 - README front page: a one-line summary, figures from the demonstration site and the highlights before the details. The v0.5–v0.8 flat-resolution investigation moved to `HISTORY.md`.
