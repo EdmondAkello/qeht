@@ -75,7 +75,7 @@ The dependency direction is strict and one-way: `processing_provider` imports `c
 
 ## 3. Processing algorithms
 
-QEHT registers 27 algorithms under the "Engineering Hydrology" provider. The plugin also adds a *Raster › QEHT Engineering Hydrology* menu and two Raster-toolbar buttons (the pipeline, with the main tools on its arrow, and the user guide).
+QEHT registers 27 algorithms under the "Engineering Hydrology" provider. The plugin also adds a *Plugins › QEHT Engineering Hydrology* menu and a QEHT button on the Plugins toolbar; both list the main tools and the user guide.
 
 | Algorithm | Commercial reference analogue |
 |---|---|

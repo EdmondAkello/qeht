@@ -1138,6 +1138,31 @@ def _check_help(reg, here, processing):
     check("plugin shell: every menu and toolbar tool exists",
           all(reg.algorithmById(t[0]) is not None for t in P.TOOLS if t[0]) and plug.provider is None
           and P.TOOLS[0][0] == "qeht:hydrologypipeline")
+    from qgis.PyQt.QtWidgets import QMainWindow, QToolBar
+
+    class _Iface:  # the parts of QgisInterface the shell uses
+        def __init__(self):
+            self.win = QMainWindow(); self.bar = QToolBar(self.win); self.menu = []
+
+        def mainWindow(self): return self.win
+        def pluginToolBar(self): return self.bar
+        def addPluginToMenu(self, name, a): self.menu.append((name, a))
+        def removePluginMenu(self, name, a): self.menu.remove((name, a))
+        def addToolBarIcon(self, a): self.bar.addAction(a)
+        def removeToolBarIcon(self, a): self.bar.removeAction(a)
+
+    fi = _Iface(); shell = P.QehtPlugin(fi); shell.provider = True  # provider already registered here
+    shell.initGui()
+    texts = [a.text() for a in shell.toolbar_menu.actions() if not a.isSeparator()]
+    button = fi.bar.widgetForAction(shell.toolbar_action)
+    from qgis.PyQt.QtWidgets import QToolButton
+    check("plugin shell: Plugins menu and one toolbar button whose drop-down lists the tools and the guide",
+          texts[0].startswith("Run Hydrology Pipeline") and texts[-1] == "User Guide"
+          and all(n == P.MENU for n, _ in fi.menu) and len(fi.menu) == len(texts)
+          and fi.bar.actions() == [shell.toolbar_action]
+          and button.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup, str(texts))
+    shell.provider = None; shell.unload()
+    check("plugin shell: unload removes the menu and the button", not fi.menu and not fi.bar.actions())
 
 
 if __name__ == "__main__":
