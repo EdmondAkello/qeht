@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # QEHT - Licensed under the GNU General Public License v2 or later.
-"""Plugin shell: the Processing provider, a Raster menu, one toolbar button
-with the main tools on its arrow, and a user-guide button. All functionality
-lives in the algorithms; nothing heavy is imported until a tool is opened."""
+"""Plugin shell: the Processing provider, a Plugins menu and one toolbar button
+with the QEHT icon whose drop-down lists the main tools and the user guide.
+All functionality lives in the algorithms; nothing heavy is imported until a
+tool is opened."""
 
 import os
 
@@ -60,7 +61,6 @@ class QehtPlugin(object):
         self.actions = []
         self.toolbar_action = None
         self.toolbar_menu = None
-        self.guide_action = None
 
     def initProcessing(self):
         if self.provider is None:
@@ -90,32 +90,34 @@ class QehtPlugin(object):
         guide.triggered.connect(self.open_guide)
         entries += [None, guide]
 
-        self.toolbar_menu = QMenu("QEHT", window)
+        self.toolbar_menu = QMenu("QEHT Engineering Hydrology", window)
         for a in entries:
             if a is None:
                 self.toolbar_menu.addSeparator()
                 continue
-            self.iface.addPluginToRasterMenu(MENU, a)
+            self.iface.addPluginToMenu(MENU, a)
             self.actions.append(a)
             self.toolbar_menu.addAction(a)
-        # one toolbar button: a click opens the pipeline, the arrow lists the main tools
+        # one toolbar button with the QEHT icon: a click opens the drop-down of tools and the guide
         self.toolbar_action = QAction(icon, "QEHT Engineering Hydrology", window)
-        self.toolbar_action.setToolTip("QEHT: Run hydrology pipeline (click) - more tools on the arrow")
+        self.toolbar_action.setToolTip("QEHT Engineering Hydrology: hydrology pipeline, road drainage, "
+                                       "review tools and the User Guide")
         self.toolbar_action.setMenu(self.toolbar_menu)
-        self.toolbar_action.triggered.connect(lambda _checked=False: self.open_tool("qeht:hydrologypipeline"))
-        self.iface.addRasterToolBarIcon(self.toolbar_action)
-        # a second button: the user guide, one click away
-        self.guide_action = QAction(QgsApplication.getThemeIcon(HELP_ICON), "QEHT User Guide", window)
-        self.guide_action.setToolTip("QEHT User Guide (offline; every tool's Help button opens its section)")
-        self.guide_action.triggered.connect(self.open_guide)
-        self.iface.addRasterToolBarIcon(self.guide_action)
-        try:
+        self.toolbar_action.triggered.connect(self._toolbar_clicked)
+        self.iface.addToolBarIcon(self.toolbar_action)
+        try:  # open the menu on a plain click too
             from qgis.PyQt.QtWidgets import QToolButton
-            button = self.iface.rasterToolBar().widgetForAction(self.toolbar_action)
+            button = self.iface.pluginToolBar().widgetForAction(self.toolbar_action)
             if isinstance(button, QToolButton):
-                button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         except (AttributeError, RuntimeError, TypeError):
             pass
+
+    def _toolbar_clicked(self, *_args):
+        """Fallback where the toolbar does not honour the instant popup: show the menu under the cursor."""
+        if self.toolbar_menu is not None:
+            from qgis.PyQt.QtGui import QCursor
+            self.toolbar_menu.popup(QCursor.pos())
 
     def open_tool(self, alg_id):
         """The algorithm's Processing dialog (batch, history and the Modeler still work)."""
@@ -133,13 +135,11 @@ class QehtPlugin(object):
 
     def unload(self):
         for a in self.actions:
-            self.iface.removePluginRasterMenu(MENU, a)
+            self.iface.removePluginMenu(MENU, a)
         if self.toolbar_action is not None:
-            self.iface.removeRasterToolBarIcon(self.toolbar_action)
-        if self.guide_action is not None:
-            self.iface.removeRasterToolBarIcon(self.guide_action)
+            self.iface.removeToolBarIcon(self.toolbar_action)
         self.actions = []
-        self.toolbar_action = self.guide_action = self.toolbar_menu = None
+        self.toolbar_action = self.toolbar_menu = None
         if self.provider is not None:
             QgsApplication.processingRegistry().removeProvider(self.provider)
             self.provider = None

@@ -68,8 +68,8 @@ install.
 
 | Place | What is there |
 |---|---|
-| **Raster › QEHT Engineering Hydrology** | Run hydrology pipeline, Prepare DEM, Road crossing candidates, Build design hydrology package, Review register and crossing sheets, Crossing sensitivity table, DEM uncertainty at crossings, Run report, Export package to KMZ / XLSX, **User Guide** |
-| **Raster toolbar** | **QEHT** (a click opens the pipeline, the arrow lists the main tools) and **QEHT User Guide** |
+| **Plugins › QEHT Engineering Hydrology** | Run hydrology pipeline, Prepare DEM, Road crossing candidates, Build design hydrology package, Review register and crossing sheets, Crossing sensitivity table, DEM uncertainty at crossings, Run report, Export package to KMZ / XLSX, **User Guide** |
+| **Plugins toolbar** | The **QEHT** button: a click opens the drop-down of the main tools and the User Guide |
 | **Processing Toolbox › QEHT** | All 27 tools (batch mode, Graphical Modeler, `processing.run()`), and *Help › User guide (open)* |
 | **Help** button in each dialog | That tool's section of the user guide (installed with the plugin, works offline) |
 
@@ -78,7 +78,7 @@ install.
 1. Get a DEM of the area (FABDEM, Copernicus GLO-30, ALOS AW3D30, a LiDAR DTM) and a road
    centreline. Run **Prepare DEM for hydrology** to merge tiles and reproject to the local UTM zone
    with bilinear resampling.
-2. Click the **QEHT** button (*Run hydrology pipeline*). Set the DEM, the road and an output folder;
+2. Click the **QEHT** button and choose *Run Hydrology Pipeline*. Set the DEM, the road and an output folder;
    add soils, land cover and rainfall if you have them.
 3. Review the crossing candidates: run with *Stop after crossing candidates*, edit
    `layers/crossing_candidates.gpkg` (accept, reject, move, add, and record `on_site` where a
@@ -127,7 +127,7 @@ unit, method and downstream use of every field). Schema changes are additive onl
 
 - **Analytic surfaces.** 28 pure-Python suites (768 checks) on synthetic DEMs with known answers,
   the v0.8.3 reference implementations, Barnes against a port of RichDEM, the A14 erosion study's
-  tables and the package against its golden fixture. The QGIS smoke test (90 checks) runs every
+  tables and the package against its golden fixture. The QGIS smoke test (92 checks) runs every
   tool and the end-to-end test (25 checks) the pipeline, on QGIS 3.44.16, 4.2.3 and 4.4.0.
 - **Against a reference toolset.** At 16 road crossings on a real 30 m DEM, catchment areas match a
   commercial hydrology toolset's production output at a median ratio of 1.009 (15 of 16 within
@@ -155,7 +155,7 @@ Details: [BENCHMARK.md](BENCHMARK.md), [DOCUMENTATION.md](DOCUMENTATION.md) (§6
 
 ## Documentation
 
-- **User guide and technical manual**: *Raster › QEHT Engineering Hydrology › User Guide* in QGIS
+- **User guide and technical manual**: *Plugins › QEHT Engineering Hydrology › User Guide* in QGIS
   ([HTML](help/user-guide.html), [PDF](docs/user-guide/QEHT_1.3.0_User_Guide.pdf)).
 - **Method and equations**: [DOCUMENTATION.md](DOCUMENTATION.md).
 - **Feature reference** (fields, settings and behaviour, tool by tool): [docs/FEATURES.md](docs/FEATURES.md).
@@ -173,7 +173,7 @@ Details: [BENCHMARK.md](BENCHMARK.md), [DOCUMENTATION.md](DOCUMENTATION.md) (§6
         interop/             the design hydrology package and its field dictionary
         review/, report/     register, sheets, sensitivity, run report, KMZ, XLSX
       processing_provider/   the only place QGIS and core meet
-      plugin.py              Raster menu, toolbar buttons, user guide
+      plugin.py              Plugins menu, the QEHT toolbar button, user guide
       help/                  the user guide shipped with the plugin
       tests/                 pure suites + qgis_smoke.py, qgis_e2e.py      tools/dev/   test runners
 

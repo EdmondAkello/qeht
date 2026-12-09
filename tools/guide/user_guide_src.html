@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QEHT {{VERSION}} — User Guide and Technical Manual</title>
 <style>
 :root {
@@ -98,6 +99,45 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 /* compact contents */
 .toc { font-size: 8.4pt; } .toc a { padding: 0.25mm 0; } .toc .part-title { margin: 2mm 0 0.6mm; }
 .card p { font-size: 8.2pt; }
+/* Browser reading layout; the paper dimensions above remain for printing. */
+@media screen {
+  html { background: var(--soft); font-size: 16px; line-height: 1.65; }
+  body { max-width: 1120px; margin: 32px auto; padding: 40px; background: white; box-shadow: 0 2px 20px #1f2a4410; }
+  h1.part { font-size: 2.2rem; margin-top: 56px; padding-top: 24px; }
+  h1.part .num { font-size: 0.85rem; }
+  p.part-intro { font-size: 1.1rem; max-width: 70ch; }
+  h2 { font-size: 1.5rem; scroll-margin-top: 24px; }
+  h3 { font-size: 1.15rem; }
+  h4 { font-size: 1rem; }
+  code, pre, figcaption, table { font-size: 0.875rem; }
+  pre { overflow-wrap: anywhere; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+  .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card p { font-size: 0.9rem; }
+  .toc { font-size: 1rem; }
+  .toc .part-title { font-size: 0.8rem; }
+  .cover { width: 100%; height: auto; min-height: 760px; padding: 48px; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 8px; margin-bottom: 40px; }
+  .cover .hero { height: 100%; }
+  .cover .hero::after { background: linear-gradient(180deg, #1f2a4459, #1f2a44cc 60%, var(--navy) 90%); }
+  .cover .text, .cover .foot { position: relative; top: auto; bottom: auto; left: auto; right: auto; }
+  .cover .kicker { font-size: 0.85rem; }
+  .cover h1 { font-size: clamp(2rem, 4vw, 3rem); }
+  .cover .sub { font-size: 1.25rem; margin-bottom: 32px; }
+  .cover .meta { grid-template-columns: 140px minmax(0, 1fr); font-size: 0.9rem; }
+  .cover .meta span { overflow-wrap: anywhere; }
+  .cover .foot { margin-top: 32px; font-size: 0.8rem; }
+}
+@media screen and (max-width: 760px) {
+  body { margin: 0; padding: 20px; box-shadow: none; }
+  .cols, .card-grid { grid-template-columns: minmax(0, 1fr); }
+  .toc { columns: 1; }
+  .cover { min-height: 640px; padding: 28px; }
+  .cover .meta { grid-template-columns: 90px minmax(0, 1fr); gap: 8px; }
+  .cover .kicker { letter-spacing: 0.1em; }
+  figure.half img { width: 100%; }
+}
 </style>
 </head>
 <body>
@@ -198,7 +238,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p class="part-intro">Install the plugin, prepare a DEM it can trust and the optional inputs, and meet the demonstration site used throughout this guide.</p>
 
 <h2 id="overview"><span class="sec">1</span>Overview</h2>
-<p>QEHT is a QGIS Processing provider. Its tools appear in the Processing Toolbox under <b>Engineering Hydrology</b> and behave like any other Processing algorithm: they validate their inputs, run in batch mode, chain in the Graphical Modeler, log to the history and can be called from Python with <code>processing.run()</code>. The main tools are also under <span class="kbd">Raster → QEHT Engineering Hydrology</span> and on the Raster toolbar: the QEHT button opens the pipeline, and its arrow lists the others.</p>
+<p>QEHT is a QGIS Processing provider. Its tools appear in the Processing Toolbox under <b>Engineering Hydrology</b> and behave like any other Processing algorithm: they validate their inputs, run in batch mode, chain in the Graphical Modeler, log to the history and can be called from Python with <code>processing.run()</code>. The main tools are also under <span class="kbd">Plugins → QEHT Engineering Hydrology</span> and in the drop-down of the QEHT button on the Plugins toolbar.</p>
 <figure>
   <img src="figures/map_overview.png" alt="Demonstration site">
   <figcaption><b>Figure 1.</b> The demonstration site after one pipeline run: 22 km of road with 20 input crossings (blue) and 15 crossings proposed by QEHT (orange), their catchments and longest flow paths, and streams of at least 0.5 km² drawn by Strahler order over the relief quicklook. The road crosses the slopes of a volcano, runs 2.5 km beside a main valley and ends on the flat bed of an old lake.</figcaption>
@@ -238,7 +278,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p>The guide is installed with the plugin and opens in your browser without an internet connection. Three ways in:</p>
 <ul>
   <li>the <b>Help</b> button at the bottom of any QEHT tool's dialog, which opens the guide at that tool's section;</li>
-  <li><span class="kbd">Raster → QEHT Engineering Hydrology → User Guide</span>, or the guide button on the Raster toolbar;</li>
+  <li><span class="kbd">Plugins → QEHT Engineering Hydrology → User Guide</span>, or the last entry of the QEHT toolbar button;</li>
   <li><b>User guide (open)</b> in the toolbox's <i>Help</i> group.</li>
 </ul>
 <div class="note"><b>Requirements</b>QGIS 3.34 or later, including QGIS 4 (Qt6), on Windows, macOS or Linux. Nothing else: no SAGA, GRASS, WhiteboxTools, TauDEM or pip packages. Matplotlib, which QGIS ships on most installs, is used only for the KMZ legend and the optional profile charts.</div>

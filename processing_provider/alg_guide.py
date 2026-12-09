@@ -30,7 +30,7 @@ class UserGuideAlgorithm(QehtAlgorithm):
                 "The guide covers the inputs, the one-click pipeline, every tool, the review register, "
                 "the design hydrology package, the methods, validation and troubleshooting. Every QEHT "
                 "tool's <b>Help</b> button opens the guide at that tool's section; the guide is also "
-                "under <i>Raster › QEHT Engineering Hydrology › User Guide</i> and on the Raster toolbar.")
+                "under <i>Plugins › QEHT Engineering Hydrology › User Guide</i> and in the drop-down of the QEHT toolbar button.")
 
     def flags(self):
         return _flags(super().flags())
