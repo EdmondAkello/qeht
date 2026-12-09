@@ -3,6 +3,10 @@
 All notable changes to QEHT are recorded here. Versions follow the
 development history of the numerical core and Processing tools.
 
+## [Unreleased]
+### Documentation
+- README rewritten in the layout of the other plugins: cover, badges, what it does, install, where to find it, quick start, tools, outputs, validation summary, limits, documentation, development and citation. The detailed per-feature notes it carried moved unchanged to `docs/FEATURES.md`. DOCUMENTATION.md header updated to 1.3.0.
+
 ## [1.3.0] — 2026-12-09
 ### Added
 - **Help button and bundled user guide.** The user guide and technical manual ship with the plugin (`help/user-guide.html`, figures as JPEG). Every tool's **Help** button opens it offline at that tool's section (`processing_provider/guide.py`; `helpUrl()` in the shared base). New *User guide (open)* tool (group Help), a *Raster › QEHT Engineering Hydrology* menu with the main tools, and two Raster-toolbar buttons: QEHT (the pipeline on a click, the main tools on its arrow) and the user guide. Without the `help` folder (a development checkout) Help opens the online documentation.
