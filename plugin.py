@@ -113,11 +113,7 @@ class QehtPlugin(object):
             from qgis.PyQt.QtWidgets import QToolButton
             button = self.iface.rasterToolBar().widgetForAction(self.toolbar_action)
             if isinstance(button, QToolButton):
-                try:
-                    mode = QToolButton.ToolButtonPopupMode.MenuButtonPopup
-                except AttributeError:  # older PyQt5
-                    mode = QToolButton.MenuButtonPopup
-                button.setPopupMode(mode)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         except (AttributeError, RuntimeError, TypeError):
             pass
 

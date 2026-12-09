@@ -18,6 +18,9 @@ development history of the numerical core and Processing tools.
 - `tests/test_review.py`: stored-cell variants report no change; the structure-record info line. `tests/test_interop.py`: `site_status()` and the structure fields on crossings. Golden fixture regenerated (two crossing fields added). QGIS smoke: the help anchors of every tool, the User guide tool, the plugin menu tools, structure on site from an auto-detected and a chosen field (27 algorithms).
 - Tested: 28 pure suites (768 checks); QGIS smoke 90/90 and end-to-end 25/25 on QGIS 3.44.16, 4.2.3 and 4.4.0; Bandit clean on the whole repository as CI scans it (`tools/dev/compare_qgis_native.py` now uses a private temporary folder instead of a fixed `/tmp` path, Bandit B108).
 
+### Plugin repository checks
+- Qt6 check: the toolbar button's popup mode uses the scoped enum `QToolButton.ToolButtonPopupMode.MenuButtonPopup` only (the unscoped fallback is gone). Lint: lambdas assigned to names became small functions (`burn.py`, `coverage.py`, `alg_coverage.py`, `alg_renumber_relink.py`, `base.py`), and the erosion corridor's slope lookup no longer redefines `slope_at` (E731, F811). No change in behaviour.
+
 ### Documentation
 - README front page: a one-line summary, figures from the demonstration site and the highlights before the details. The v0.5–v0.8 flat-resolution investigation moved to `HISTORY.md`.
 
