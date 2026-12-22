@@ -56,7 +56,7 @@ closely on sloping ground and part on flats, most on whole-metre DEMs.
       tests/qgis_smoke.py    ← every Processing tool, run inside QGIS
 
 The core is importable without QGIS. That is what makes the hydrology testable:
-28 pure-Python suites (764 checks at 1.2.0) run on bare Python with NumPy, for
+28 pure-Python suites (768 checks at 1.3.0) run on bare Python with NumPy, for
 example
 
     python -m qeht.tests.test_core        # analytic surfaces: fill, D8, accumulation, catchments

@@ -33,7 +33,7 @@ The repository folder must be named `qeht`, because the tests import `qeht.*`. Y
 
 ```bash
 git clone https://github.com/<you>/qeht.git qeht
-bash qeht/tools/dev/ci_pure.sh          # the 25 pure suites, as CI runs them
+bash qeht/tools/dev/ci_pure.sh          # the 28 pure suites, as CI runs them
 bash qeht/tools/dev/run_tests.sh        # adds the QGIS smoke and end-to-end tests (needs QGIS)
 bandit -q -r qeht -x qeht/tests
 ```
