@@ -3,6 +3,13 @@
 All notable changes to QEHT are recorded here. Versions follow the
 development history of the numerical core and Processing tools.
 
+## [Unreleased]
+### Fixed
+- `CITATION.cff`: the schema version had been changed to 1.3.0 with the plugin version, which made the file invalid. It is 1.2.0 again.
+### Documentation
+- `LICENSE` holds the full text of the GNU General Public License version 2, so that GitHub and other services recognise it. The licence is unchanged: version 2 or any later version, as each release has stated.
+- Support notes in `.github/SUPPORT.md`; test counts brought up to date in CONTRIBUTING, DOCUMENTATION and `docs/FEATURES.md`.
+
 ## [1.3.0] — 2026-12-09
 ### Added
 - **Help button and bundled user guide.** The user guide and technical manual ship with the plugin (`help/user-guide.html`, figures as JPEG). Every tool's **Help** button opens it offline at that tool's section (`processing_provider/guide.py`; `helpUrl()` in the shared base). New *User guide (open)* tool (group Help), a *Plugins › QEHT Engineering Hydrology* menu with the main tools and the guide, and a QEHT button on the Plugins toolbar whose drop-down lists the same (the LandXML plugin's layout). In a browser the guide reads as a centred page (the print layout is unchanged). Without the `help` folder (a development checkout) Help opens the online documentation.

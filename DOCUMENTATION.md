@@ -63,7 +63,7 @@ qeht/
     base.py              shared base class and helpers (pour points, IDs)
     alg_*.py             one file per algorithm
 
-  tests/                 test_*.py: 28 pure suites (764 checks at 1.2.0), runnable without QGIS
+  tests/                 test_*.py: 28 pure suites (768 checks at 1.3.0), runnable without QGIS
     fixtures/            golden_exchange.gpkg + .json (shared with HEAS)
     qgis_smoke.py        every Processing tool run inside QGIS (86 checks)
     qgis_e2e.py          the pipeline on a synthetic road site (25 checks)
@@ -561,7 +561,7 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 
 QEHT is validated at three levels.
 
-**Level 1 — synthetic analytic DEMs.** 28 pure-Python suites with 764 checks at 1.2.0, runnable on bare Python with NumPy (`tests/test_*.py`). They cover D8 encoding, distance weighting, fill spill levels, accumulation and catchments on analytic surfaces, the 10–85 conventions on an analytic profile, the slope domains, the polygon tracer, the v0.8.3 reference implementations (bit for bit), Barnes against a per-cell port of RichDEM, road crossings and burning, soils and USLE K, curve numbers, rainfall, erosion against the A14 study's tables, channel sections, Tc, the exports, mapped drainage, auto-clip, scenarios and the DEM-error field, and the package against its golden fixture.
+**Level 1 — synthetic analytic DEMs.** 28 pure-Python suites with 768 checks at 1.3.0, runnable on bare Python with NumPy (`tests/test_*.py`). They cover D8 encoding, distance weighting, fill spill levels, accumulation and catchments on analytic surfaces, the 10–85 conventions on an analytic profile, the slope domains, the polygon tracer, the v0.8.3 reference implementations (bit for bit), Barnes against a per-cell port of RichDEM, road crossings and burning, soils and USLE K, curve numbers, rainfall, erosion against the A14 study's tables, channel sections, Tc, the exports, mapped drainage, auto-clip, scenarios and the DEM-error field, and the package against its golden fixture.
 
 **QGIS 4.4 native tools (1.3).** On the 80 benchmark tiles, the native Wang & Liu fill and Flow direction agree with QEHT on sloping ground (stream F1 0.97–0.996) and part on flats (F1 0.79–0.96 by DEM); details in BENCHMARK.md.
 

@@ -189,5 +189,6 @@ https://doi.org/10.5281/zenodo.23393476
 The concept DOI above always resolves to the latest release. `CITATION.cff` gives the same in
 BibTeX / APA through GitHub's *Cite this repository*.
 
-Licensed under the GNU General Public License version 2 or later. Author: Edmond Akello
+Copyright (C) 2026 Edmond Akello. Licensed under the GNU General Public License, version 2 or (at
+your option) any later version; see [LICENSE](LICENSE). Author: Edmond Akello
 ([ORCID 0009-0009-5901-4574](https://orcid.org/0009-0009-5901-4574)).
