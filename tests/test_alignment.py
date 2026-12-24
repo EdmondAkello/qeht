@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from ..core.network.alignment import Alignment
+from ..core.network.alignment import Alignment, order_parts
 from ..core.network.profile import (alignment_profile, profile_with_crossings, bilinear,
                                     longitudinal_slope_pct, stations)
 from .test_crossings import valley_dem, route, gt_for
@@ -22,6 +22,52 @@ def check(name, condition, detail=""):
     print(f"  [{'PASS' if condition else 'FAIL'}] {name}" + (f"   {detail}" if detail else ""))
     if not condition:
         FAILURES.append(name)
+
+
+def test_order_parts():
+    print("\n0. Road parts put in road order")
+    road = [(0, 0), (100, 0), (200, 50), (300, 50), (400, 0), (500, 0)]
+    pieces = [road[k:k + 2] for k in range(5)]
+    whole = Alignment([road])
+    # stored out of order, pieces 1 and 4 digitised backwards
+    mixed = [pieces[3], pieces[1][::-1], pieces[4][::-1], pieces[0], pieces[2]]
+    out, info = order_parts(mixed)
+    al = Alignment(out)
+    xs, ys = [30.0, 150.0, 260.0, 350.0, 480.0], [5.0, 25.0, 50.0, 25.0, -5.0]
+    check("shuffled and reversed pieces: chainages equal the single line's",
+          np.allclose(al.locate(xs, ys)[0], whole.locate(xs, ys)[0], atol=1e-9)
+          and np.allclose(al.locate(xs, ys)[1], whole.locate(xs, ys)[1], atol=1e-9),
+          str(np.round(al.locate(xs, ys)[0], 1)))
+    check("and the change is reported", info["reordered"] and info["reversed"] == 2
+          and info["gaps"] == [] and info["junctions"] == 0, str(info))
+    raw = Alignment(mixed).locate(xs, ys)[0]
+    check("without ordering the same pieces give wrong chainages (the case fixed)",
+          np.abs(raw - whole.locate(xs, ys)[0]).max() > 100)
+    same, info = order_parts(pieces)
+    check("pieces already in order are returned unchanged",
+          not info["reordered"] and info["reversed"] == 0
+          and all(np.array_equal(a, b) for a, b in zip(same, pieces)))
+    down, _ = order_parts([p[::-1] for p in mixed])
+    check("the direction most of the length was drawn in is kept",
+          tuple(down[0][0]) == (500.0, 0.0) and tuple(down[-1][-1]) == (0.0, 0.0))
+    near, info = order_parts([[(100.4, 0), (200, 0)], [(0, 0), (100, 0)]])
+    check("ends 0.4 m apart are joined, ends 1.5 m apart are a gap",
+          tuple(near[0][0]) == (0.0, 0.0) and info["gaps"] == []
+          and len(order_parts([[(0, 0), (100, 0)], [(101.5, 0), (200, 0)]])[1]["gaps"]) == 1)
+    apart, info = order_parts([[(200, 0), (300, 0)], [(0, 0), (100, 0)]])
+    check("parts that do not touch stay in layer order, with the gap reported",
+          tuple(apart[0][0]) == (200.0, 0.0) and not info["reordered"]
+          and len(info["gaps"]) == 1 and abs(info["gaps"][0][2] - 300.0) < 1e-9)
+    ring = [[(0, 0), (50, 10), (100, 0)], [(0, 0), (50, -10), (100, 0)]]
+    out, info = order_parts(ring)
+    check("two carriageways that meet at both ends stay as given",
+          all(np.array_equal(a, b) for a, b in zip(out, ring)) and not info["reversed"])
+    fork = [[(100, 0), (200, 0)], [(0, 0), (100, 0)], [(100, 0), (100, 90)]]
+    out, info = order_parts(fork)
+    check("a side road at a junction: layer order kept and the junction reported",
+          all(np.array_equal(a, b) for a, b in zip(out, fork)) and info["junctions"] == 1)
+    check("zero-length parts are dropped", len(order_parts([[(5, 5), (5, 5)], pieces[0]])[0]) == 1
+          and order_parts([[(5, 5), (5, 5)]])[0] == [])
 
 
 def test_plane_profile():
@@ -110,6 +156,7 @@ def test_valley_crossing():
 
 
 def main(argv=None):
+    test_order_parts()
     test_plane_profile()
     test_valley_crossing()
     print()

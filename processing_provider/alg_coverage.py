@@ -13,10 +13,11 @@ from .base import QehtAlgorithm
 from ..core.raster import read_dem
 from ..core.grid import decode_d8
 from ..core.network.profile import profile_with_crossings
-from ..core.network.coverage import (cluster_cover, missing_crossings, ponding_sags, flat_stretches,
+from ..core.network.coverage import (cluster_cover, cover_by_outlets, missing_crossings, ponding_sags, flat_stretches,
                                      walled_accumulation, sag_areas, COVERAGE_FIELDS,
                                      SAG_FIELDS, FLAT_FIELDS, _nearest)
 from ..core.network.crossings import CANDIDATE_FIELDS
+from ..core.watershed.delineate import extract_streams
 
 
 class DrainageCoverageAlgorithm(QehtAlgorithm):
@@ -31,7 +32,8 @@ class DrainageCoverageAlgorithm(QehtAlgorithm):
             "Checks a road alignment for drainage that has no crossing, from the DEM alone.\n\n"
             "<b>Missing crossings:</b> places where a stream of at least the given area "
             "crosses the centreline (exact D8 link intersections) with no existing "
-            "crossing within the search distance of chainage.\n"
+            "crossing within the search distance of chainage or, on the same stream, along "
+            "the flow path.\n"
             "<b>Sag points:</b> low points of the ground profile (smoothed; depth = how far "
             "the ground rises on both sides) where water ponds against the embankment, "
             "with the local area draining to each one measured with the alignment as a "
@@ -127,6 +129,12 @@ class DrainageCoverageAlgorithm(QehtAlgorithm):
         cell_km2 = info.cell_width * info.cell_height / 1e6
         min_a = P("MIN_AREA") or (thr + 1.0) * cell_km2
         miss = missing_crossings(prof, existing + existing_cov, min_a, P("MERGE"), P("SEARCH"))
+        if existing:
+            # positions as given: a pour point that is not on its stream is matched by chainage only
+            cover_by_outlets(miss, [(u, c, p.get("outlet_x") or p["x"], p.get("outlet_y") or p["y"])
+                                    for (u, c), p in zip(existing, pts)],
+                             direction, valid, acc, info.geotransform,
+                             extract_streams(acc, valid, threshold_cells=float(thr)), min_a, P("SEARCH"))
         sags = ponding_sags(prof, existing + existing_cov, P("SEARCH"), P("SAG_SMOOTH"), P("SAG_DEPTH"))
         if sags:
             feedback.setProgressText("Routing with the alignment as a wall (sag areas)")

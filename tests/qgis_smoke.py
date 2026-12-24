@@ -278,6 +278,27 @@ def main(in_qgis=False):
           and nst >= 1 and os.path.exists(out("profile.csv")),
           f"{len(pf)} stations, {nst} stream crossing(s), chart {os.path.exists(out('profile.png'))}")
 
+    # the same road stored as three pieces, out of order and one drawn backwards
+    xa, xb = x0 + (x1 - x0) * 0.3, x0 + (x1 - x0) * 0.7
+    split = QgsVectorLayer(f"LineString?crs={QgsRasterLayer(dem).crs().authid()}", "road", "memory")
+    piece = []
+    for u, w in ((xb, x1), (xa, x0), (xa, xb)):
+        ft = QgsFeature()
+        ft.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(u, y_mid), QgsPointXY(w, y_mid)]))
+        piece.append(ft)
+    split.dataProvider().addFeatures(piece)
+    QgsVectorFileWriter.writeAsVectorFormatV3(split, out("road_split.gpkg"),
+                                              QgsCoordinateTransformContext(), opts)
+    r = processing.run("qeht:alignmentprofile", {
+        "RAW_DEM": dem, "ROAD": out("road_split.gpkg"), "FILLED": out("fill.tif"),
+        "FDR": out("fdr.tif"), "FAC": out("fac.tif"), "THRESHOLD": 200, "START": 1000.0,
+        "STEP": 10.0, "PROFILE": out("profile_split.gpkg")})
+    ps = list(QgsVectorLayer(r["PROFILE"], "profile", "ogr").getFeatures())
+    check("a road stored as pieces out of order gives the same profile as the single line",
+          len(ps) == len(pf) and all(abs(a["chainage_m"] - b["chainage_m"]) < 1e-6
+                                     and abs(a["z_dem_m"] - b["z_dem_m"]) < 1e-6
+                                     for a, b in zip(ps, pf)), f"{len(ps)} stations")
+
     r = processing.run("qeht:buildheasexchange", {
         "FDR": out("fdr.tif"), "FAC": out("fac.tif"), "RAW_DEM": dem, "ORDER": out("ord.tif"),
         "FILLED": out("fill.tif"),

@@ -393,7 +393,7 @@ upstream; a ratio below 0.7 means transport capacity falls into the inlet
 
 With a road alignment, **Build design hydrology package** checks the road for drainage that has no crossing, from the DEM alone (the standalone **Drainage coverage check along a road** gives the same findings without delineating):
 
-- **Missing crossings** — a stream of at least the stream-threshold area crosses the centreline with no crossing within 50 m. In the package each becomes a **proposed crossing** (`status = proposed`, `P001…`), delineated and characterised like the existing ones.
+- **Missing crossings** — a stream of at least the stream-threshold area crosses the centreline with no crossing within 50 m of chainage and no crossing outlet on the same stream close by. In the package each becomes a **proposed crossing** (`status = proposed`, `P001…`), delineated and characterised like the existing ones.
 - **Sag points** — low points of the ground profile with no stream or crossing nearby. The water ponding against the embankment is measured with the centreline as a wall (open at the crossings). A sag with ≥ 0.05 km² becomes a proposed crossing (equaliser / relief).
 - **Flat stretches** — ≥ 300 m flatter than 0.5 % along and across the road: where relief culverts for sheet flow may be needed. QEHT lists them; it does not place or size reliefs.
 

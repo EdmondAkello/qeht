@@ -12,9 +12,9 @@ import numpy as np
 
 from ..core.network.alignment import Alignment
 from ..core.network.profile import profile_with_crossings
-from ..core.network.coverage import (cluster_cover, missing_crossings, sag_points, flat_stretches,
-                                     walled_accumulation, sag_areas, run_coverage, smooth,
-                                     alignment_wall)
+from ..core.network.coverage import (cluster_cover, cover_by_outlets, missing_crossings,
+                                     sag_points, flat_stretches, walled_accumulation,
+                                     sag_areas, run_coverage, smooth, alignment_wall)
 from ..core.interop.heas_exchange import build_exchange_records
 from .test_crossings import valley_dem, route, gt_for
 
@@ -87,6 +87,72 @@ def test_missing():
     except Exception as e:
         clash = "already used" in str(e)
     check("a proposed ID never collides with an existing one", clash)
+
+
+def test_same_drainage_line():
+    print("\n1b. A crossing whose outlet is on the stream covers it, whatever its chainage")
+    rows, cols, cs = 80, 90, 10.0
+    gt = gt_for(rows, cs)
+    dem = valley_dem([[(255, 800), (255, 0)], [(655, 800), (655, 0)]], rows, cols, cs)
+    v, f, d, a, st = route(dem, cs, threshold=40)
+    al = Alignment([[(5, 395), (895, 395)]])
+    prof, _ = profile_with_crossings(al, dem, gt, direction=d, valid=v, accumulation=a,
+                                     filled=f, stream_threshold_cells=40, step=10.0)
+
+    def run(points, **kw):
+        ex, _, _, _, _ = build_exchange_records(d, v, a, dem, gt, points, snap_radius_cells=3,
+                                                stream_mask=st, id_prefix="X",
+                                                channel_threshold_cells=40)
+        return run_coverage(d, v, a, dem, f, gt, al, prof, ex,
+                            build_kwargs=dict(channel_threshold_cells=40),
+                            stream_threshold_cells=40, sag_min_depth_m=1e9, **kw)
+    first = {"x": 255.0, "y": 395.0, "fid": 1, "source_id": None, "chainage": 250.0}
+    # the input point's chainage is 90 m off the stream, its outlet snapped onto it
+    far = {"x": 655.0, "y": 395.0, "fid": 2, "source_id": None, "chainage": 740.0}
+    res = run([first, far])
+    check("same outlet cell, chainage 90 m away: nothing proposed, nothing reported missing",
+          res["crossings"] == [] and res["n_missing"] == 0
+          and not any(r["issue"] == "missing_crossing" for _, r in res["coverage"])
+          and [u for _, u in res["covered_by_outlet"]] == ["X002"], str(res["covered_by_outlet"]))
+    down = dict(far, y=365.0)
+    check("outlet 30 m down the same stream: covered with a 50 m search, proposed with a 20 m one",
+          run([first, down])["crossings"] == [] and len(run([first, down], search_m=20.0)["crossings"]) == 1)
+
+    # a tributary joins between the two outlets: the larger stream still needs its crossing
+    direction = np.full((9, 9), -1, dtype=np.int64)
+    direction[:8, 4] = 2                                    # main stream, flowing south
+    direction[4, 0:4] = 0                                   # tributary from the west, joins at row 4
+    acc = np.ones((9, 9)); acc[:, 4] = 100.0; acc[4, 0:4] = 90.0; acc[4:, 4] = 190.0
+    ok = np.ones((9, 9), bool)
+    g9 = (0.0, 10.0, 0.0, 90.0, 0.0, -10.0)
+
+    def covered(row, area):
+        m = [{"covered": False, "x": 45.0, "y": 90.0 - (row + 0.5) * 10.0, "chainage_m": 0.0}]
+        cover_by_outlets(m, [("X001", 200.0, 45.0, 65.0)], direction, ok, acc, g9, acc >= 80,
+                         area, 50.0, snap_cells=0)
+        return m[0]
+    check("same stream, no inflow between: covered, chainage distance recorded",
+          covered(3, 0.005)["covered"] and covered(3, 0.005)["nearest_m"] == 200.0)
+    check("a tributary above the minimum area joins between: not covered",
+          not covered(5, 0.005)["covered"])
+
+    # two stream points on one cell are one proposed crossing (they used to stop all of them)
+    twice = [dict(r) for r in prof]
+    k = next(i for i, r in enumerate(twice) if r["stream"] == 1 and abs(r["chainage_m"] - 650) <= 10)
+    twice.insert(k + 1, dict(twice[k], chainage_m=twice[k]["chainage_m"] + 200.0))
+    twice.sort(key=lambda r: r["chainage_m"])
+    ex, _, _, _, _ = build_exchange_records(d, v, a, dem, gt, [first], snap_radius_cells=3,
+                                            stream_mask=st, id_prefix="X", channel_threshold_cells=40)
+    res = run_coverage(d, v, a, dem, f, gt, al, twice, ex, build_kwargs=dict(channel_threshold_cells=40),
+                       stream_threshold_cells=40, sag_min_depth_m=1e9)
+    rows_ = [r for _, r in res["coverage"] if r["issue"] == "missing_crossing"]
+    check("two stream points that snap to one cell: one proposed crossing, both findings name it",
+          len(res["crossings"]) == 1 and [r["uid"] for r in rows_] == ["P001", "P001"]
+          and not any("same cell" in i for i in res["issues"]),
+          f"{len(res['crossings'])} {[r['uid'] for r in rows_]}")
+    check("messages about proposed crossings use their final ID",
+          any(i.startswith("P001") for i in res["issues"])
+          and not any("__tmp" in i for i in res["issues"]))
 
 
 def test_sags():
@@ -196,6 +262,7 @@ def test_cluster_cover():
 
 def main(argv=None):
     test_missing()
+    test_same_drainage_line()
     test_sags()
     test_sag_area()
     test_flats()

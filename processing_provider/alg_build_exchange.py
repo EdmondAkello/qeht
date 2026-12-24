@@ -581,6 +581,9 @@ class BuildHeasExchangeAlgorithm(QehtAlgorithm):
                 f"Coverage check: {cov['n_missing']} stream crossing(s) without a culvert, "
                 f"{len(cov['sags'])} sag point(s), {len(cov['flats'])} flat stretch(es); "
                 f"{n_proposed} proposed crossing(s) delineated ({pprefix}001...).")
+            for ch_, uid_ in cov["covered_by_outlet"]:
+                feedback.pushInfo(f"  ch {ch_:,.0f}: stream already taken by {uid_} (outlet on the same "
+                                  "drainage line) - no crossing proposed")
             for _, a in cov["coverage"]:
                 feedback.pushInfo(f"  ch {a['chainage_m']:,.0f}: {a['issue']} - {a['note']}")
 

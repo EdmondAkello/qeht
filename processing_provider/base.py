@@ -106,12 +106,13 @@ class QehtAlgorithm(QgsProcessingAlgorithm):
                        start_chainage=0.0, reverse=False):
         """Road line layer -> core Alignment in the DEM CRS (None if absent).
 
-        Features are chained in layer order; a multi-part feature contributes
-        its parts in order. Reverse flips the direction of chainage.
+        Parts that touch end to end are put in road order (order_parts); the rest
+        are chained in layer order. A warning says when parts were moved or
+        reversed, and when gaps remain. Reverse flips the direction of chainage.
         """
         from qgis.core import (QgsCoordinateReferenceSystem,
                                QgsCoordinateTransform, QgsProject)
-        from ..core.network.alignment import Alignment
+        from ..core.network.alignment import Alignment, order_parts
         source = self.parameterAsSource(parameters, name, context)
         if source is None:
             return None
@@ -135,7 +136,27 @@ class QehtAlgorithm(QgsProcessingAlgorithm):
                     parts.append([(p.x(), p.y()) for p in line])
         if not parts:
             raise QgsProcessingException("The road layer has no line geometry.")
+        parts, found = order_parts(parts)
+        if not parts:
+            raise QgsProcessingException("The road layer has no line of non-zero length.")
         al = Alignment(parts, start_chainage=start_chainage, reverse=reverse)
+        if found["reordered"] or found["reversed"]:
+            feedback.pushWarning(
+                f"The road layer's {len(parts)} parts were not stored in road order"
+                + (f", and {found['reversed']} ran against the others" if found["reversed"] else "")
+                + ". Parts that touch were joined end to end. Check that the start chainage is at "
+                "the right end of the road; if not, tick Reverse.")
+        if found["junctions"]:
+            feedback.pushWarning(
+                f"Three or more road parts meet at {found['junctions']} place(s). Their order cannot be "
+                "told from the geometry, so the layer order is used there. For correct chainages, "
+                "give a layer with only the design road.")
+        if found["gaps"]:
+            longest = max(d for _, _, d in found["gaps"])
+            feedback.pushWarning(
+                f"The road has {len(found['gaps'])} gap(s) between consecutive parts (longest "
+                f"{longest:,.1f} m). Gaps are not counted in the chainage; if the parts are not in "
+                "road order, chainages will be wrong.")
         feedback.pushInfo(f"Alignment: {len(al.parts)} part(s), {al.length:,.1f} m, "
                           f"chainage {al.start_chainage:,.1f} -> {al.end_chainage:,.1f}")
         return al
