@@ -96,7 +96,7 @@ core, and before trusting any output on a real project.
 | DEM uncertainty at crossings | Monte Carlo ranges of area, flow path, slope and Tc (v0.27) |
 | Review fill depressions | — (one polygon per filled depression: depth, area, volume, deep fills at or near the road; 1.2) |
 | Review register and crossing sheets | — (every finding of a package in one table, one review page per crossing; 1.2) |
-| Crossing sensitivity table | — (area and flow path per crossing under the other flat method, snap radius and stream threshold; 1.2) |
+| Crossing sensitivity table | — (area and flow path per crossing under the other flat method, snap radius and stream threshold; 1.2; size-change screening and where a moved channel went) |
 | User guide (open) | — (opens the user guide installed with the plugin; 1.3) |
 
 For Pairwise Intersect, use the built-in `native:intersection` — it is C++ and

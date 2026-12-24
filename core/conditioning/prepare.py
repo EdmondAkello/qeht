@@ -151,7 +151,8 @@ def audit(ds):
             "duplicated_row_share": st["duplicated_row_share"],
             "duplicated_col_share": st["duplicated_col_share"], "tied_share": st["tied_share"],
             "sloped_tied_share": st["sloped_tied_share"], "vertical_quantum": ps["quantum"],
-            "mean_steepest_drop": ps["mean_drop"], "precision_ratio": ps["ratio"]}
+            "mean_steepest_drop": ps["mean_drop"], "precision_ratio": ps["ratio"],
+            "median_steepest_drop": ps["median_drop"], "precision_ratio_median": ps["ratio_median"]}
 
 
 def prepare_dem(paths, out_path, target="auto", cell_m=None, resampling="bilinear",

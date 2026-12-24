@@ -31,7 +31,7 @@ from qgis.core import (
 )
 
 from .base import QehtAlgorithm
-from ..core.raster import read_dem, audit_nodata, audit_resampling, audit_precision
+from ..core.raster import read_dem, audit_nodata, audit_resampling, audit_precision, audit_filled_flats
 
 FLAT_LABELS = ["toward lower terrain", "Barnes 2014"]
 STAGES = ["Full run", "Stop after crossing candidates (review them, then run again with "
@@ -293,8 +293,8 @@ class HydrologyPipelineAlgorithm(QehtAlgorithm):
         if not info.projection_wkt:
             raise QgsProcessingException("The DEM has no CRS; QEHT needs a projected, metric CRS.")
         self.check_size(feedback, info.rows, info.cols)
-        audit = (audit_nodata(dem, valid, info.nodata) + audit_resampling(dem, valid)
-                 + audit_precision(dem, valid))
+        coarse = audit_precision(dem, valid)
+        audit = audit_nodata(dem, valid, info.nodata) + audit_resampling(dem, valid) + coarse
         for a in audit:
             warn("DEM check: " + a)
         cell_area = info.cell_width * info.cell_height
@@ -423,7 +423,11 @@ class HydrologyPipelineAlgorithm(QehtAlgorithm):
         from ..core.interop import gpkg
         from ..core.flow.sensitivity import flat_method_sensitivity
         filled, fvalid, finfo = read_dem(R("filled.tif"))
+        for a in audit_filled_flats(filled, fvalid, warned=bool(coarse)):
+            audit.append(a)
+            warn("DEM check: " + a)
         crs_rows = gpkg.read_table(package, "crossings", with_geometry=False)
+        proposed = {c["outlet_uid"] for c in crs_rows if c.get("status") == "proposed"}
         gt = finfo.geotransform
         rc = [(int((c["outlet_y"] - gt[3]) // gt[5]), int((c["outlet_x"] - gt[0]) // gt[1]))
               for c in crs_rows]
@@ -444,7 +448,7 @@ class HydrologyPipelineAlgorithm(QehtAlgorithm):
                 warn(f"{n_f} crossing(s) change area by more than 10 % between the two flat "
                      "methods: " + ", ".join(u for u, r in flat.items() if r.get("flat_sensitive"))
                      + " - verify against mapped drainage or on site.")
-            moved = [u for u, r in flat.items() if r.get("flat_moved")]
+            moved = [u for u, r in flat.items() if r.get("flat_moved") and u not in proposed]
             if moved:
                 warn(f"{len(moved)} crossing(s) lose their channel under the other flat method "
                      "(no stream within one cell), so the crossing position depends on flat "

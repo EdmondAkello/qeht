@@ -133,7 +133,9 @@ Conditioning is deliberately a standalone step producing only a conditioned elev
 
 **Ties on sloping ground (1.0.2).** Reprojecting with nearest neighbour onto a rotated or shifted grid (geographic to UTM, for example) copies source cells without repeating whole rows or columns, so the row test above misses it. The copies still show as exactly tied neighbours on sloping ground, where a continuous surface has almost none. The audit therefore also counts tied neighbour pairs whose cells both differ from some other neighbour by more than 0.1 m, and warns above 2 % of pairs. Ties inside flat patches (lakes, flattened areas) are not counted. The test runs only when the elevations are continuous or stored in steps of 1 cm or finer; coarser steps make ties of their own and are covered by the precision audit. Checked on FABDEM clips reprojected to UTM: nearest neighbour gave a few per cent of such ties, bilinear and cubic almost none.
 
-**Vertical precision audit (1.0.2).** QEHT reads the storage step of the elevations (`vertical_quantum()`: whole metres for ALOS AW3D30 and SRTM even when stored as float, 1 cm for FABDEM, none after bilinear resampling) and the mean steepest drop from each cell to its lowest neighbour (`mean_steepest_drop()`, the "average drop per pixel"). Gyasi-Agyei et al. (1995) proposed that vertical resolution is adequate for drainage-network extraction when the ratio of the two exceeds 1; Walker and Willgoose (1999) found that condition necessary rather than sufficient and note that the threshold was fixed only to within a factor of ten. `audit_precision()` warns below a ratio of 1 and adds a caution below 10, recommending the flat-method sensitivity output and a floating-point DEM. Continuous DEMs are not assessed. Prepare DEM, Fill, Flow direction and the pipeline run the audit; Prepare DEM also writes the step, mean drop and ratio to its log.
+**Vertical precision audit (1.0.2).** QEHT reads the storage step of the elevations (`vertical_quantum()`: whole metres for ALOS AW3D30 and SRTM even when stored as float, 1 cm for FABDEM, none after bilinear resampling) and the mean steepest drop from each cell to its lowest neighbour (`mean_steepest_drop()`, the "average drop per pixel"). Gyasi-Agyei et al. (1995) proposed that vertical resolution is adequate for drainage-network extraction when the ratio of the two exceeds 1; Walker and Willgoose (1999) found that condition necessary rather than sufficient and note that the threshold was fixed only to within a factor of ten. `audit_precision()` warns below a ratio of 1 and adds a caution below 10, recommending the flat-method sensitivity output and a floating-point DEM. The message also gives the ratio with the median drop: a few steep slopes can lift the mean of a DEM that is mostly level, and the median shows the typical cell. The mean decides, as in the paper. Prepare DEM, Fill, Flow direction and the pipeline run the audit; Prepare DEM also writes the step, both drops and both ratios to its log.
+
+**Flats after filling (Unreleased).** The audit above has nothing to say about continuous elevations, yet a floating-point DEM of a plain can be as flat after filling as a coarse one: noise makes pits, and filling turns them into flats. When the precision audit gave no warning, Fill and the pipeline therefore count the interior cells of the filled DEM with no lower neighbour (`filled_flat_share()`; cells beside NoData or the grid edge are left out) and add a DEM check from 10 % of them upwards (`audit_filled_flats()`). The 10 % is a review setting, the same as the Flow direction tool's warning on cells without descent, and not a published limit. Lakes and flattened areas count as well.
 
 - Gyasi-Agyei, Y., Willgoose, G., De Troch, F.P. (1995). Effects of vertical resolution and map scale of digital elevation models on geomorphological parameters used in hydrology. *Hydrological Processes* 9(3–4), 363–382. https://doi.org/10.1002/hyp.3360090310
 - Walker, J.P., Willgoose, G.R. (1999). On the effect of digital elevation model accuracy on hydrology and geomorphology. *Water Resources Research* 35(7), 2259–2268. https://doi.org/10.1029/1999WR900034
@@ -501,19 +503,21 @@ Polygons come from the catchment tracer (§4.10, `core/geometry/polygonize.py`),
 |---|---|---|
 | high | truncated catchment | `truncated` = 1 |
 | high | catchment on the clip edge | `clip_edge` = 1 |
-| high | channel moves with the flat method | `flat_moved` |
-| high | deep fill against the road, no crossing near | deep_at_road and the nearest crossing is more than 100 m away by chainage, or there is none |
+| high | channel moves with the flat method | `flat_moved`, input crossings; the evidence says where the channel went when the sensitivity table was run |
+| high | deep fill against the road, no crossing near | deep_at_road and the nearest crossing is more than 100 m away by chainage, or there is none; and the fill is deeper than one storage step of the DEM. On a whole-metre DEM a 1 m fill can be rounding alone, so it is listed as medium |
 | medium | flat-method area change | `flat_sensitive` (more than 10 %) |
 | medium | unstable under DEM error | `unc_switch_pct` > 0 or `unc_lost_pct` > 0 |
 | medium | outlet off mapped drainage | `map_agrees` = 0 |
 | medium | other deep fills at or near the road | flagged, not listed as high |
 | medium | area depends on snap radius or threshold | a snap or threshold variant changes the area by more than 25 % or loses the stream |
+| medium | structure size would probably change (screening) | `size_change` = 1 for any variant of the sensitivity table |
 | medium | DEM checks | each DEM audit warning |
 | low | far snap | `snap_dist_m` > 2.5 cells |
 | low | Tc outside calibration | more than half of the Tc methods with a value are flagged outside |
 | low | rising flow path | `lfp_nonmonotonic` |
 | low | no USLE K | a soil dataset was given and `usle_k` is NULL |
 | info | proposed crossing; other run warnings | |
+| info | proposed crossing with a channel under one flat method only | `flat_moved` at a crossing QEHT proposed at a sag or flat stretch, where no channel is expected |
 
 Pipeline warnings already covered per crossing are not repeated. Rows are sorted by severity, chainage and crossing, then numbered R-001 onwards.
 
@@ -524,11 +528,13 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 - **Variants:** the snap-radius variants (⌊r/2⌋ with a minimum of 1, and 2r with a minimum of 2) and the threshold variants (T/2 and 2T) snap the input point to the nearest stream cell within the radius, as in §4.8. When snapping the input point with the run's own radius and threshold does not land on the run's outlet, the crossing was kept at a stored cell (a reviewed road-crossing candidate, a relinked package) and these variants start from the outlet instead; up to 1.2 they started from the input point and reported a change that no setting caused (1.3). The flat-method variant snaps the run's outlet onto the other method's streams, within the run's radius (at least 1 cell).
 - **Per variant:** d = 100 (v − v_base) / v_base for area and flow path. The outlet has moved when the snapped cell is more than one cell (Chebyshev) from the base outlet. The outlet is lost when no stream is in reach.
 - **DEM error:** P10 and P90 are copied from `unc_area_*` and `unc_lfp_*`.
-- **Summary:** max |d| over the variants, with the factor behind it.
+- **Size change (Unreleased):** `size_change` = 1 when v / v_base ≥ 1.6 or ≤ 1/1.6 for the area (+60 % or −37.5 %). It is a screening label for "a structure sized on this area would probably be another size", on area alone: no design flow or structure is calculated, and a value just under the limit is not a clearance.
+- **Where the channel went (Unreleased):** when the outlet moved or was lost, the table gives the variant's stream cell within 150 m of the base outlet (at least its 8 neighbours) whose area is closest to the base, |ln(A / A_base)| smallest, with its distance and area (`channel_dist_m`, `channel_area_km2`). A match close to the base area says the same channel runs beside the crossing; a poor match, or none, says the water goes elsewhere.
+- **Summary:** max |d| over the variants with the factor behind it, and the variants that would change the size (`sens_size_change`, `sens_size_factors`).
 
 **Reuse of routings (1.3).** The pipeline passes the run's own flow direction to the flat-method check, and the other method's routing from the check to the sensitivity table, so each flat method is routed once per run instead of up to three times. The results are unchanged.
 
-**Sheets.** There is one HTML section per crossing, with a page break after each. The plan is framed on the crossing's catchment, flow path and outlet (at least 200 m wide, plus a margin) and clipped to the frame. A sensitivity table is shown when one is passed in.
+**Sheets.** There is one HTML section per crossing, with a page break after each. The plan is framed on the crossing's catchment, flow path and outlet (at least 200 m wide, plus a margin) and clipped to the frame. A sensitivity table is shown when one is passed in. The Barnes and toward-lower areas on the sheet are the largest within one cell of the outlet (a 3×3 window, §4.1), so they can differ slightly from the catchment area; the sheet says so.
 
 ## 5. Data handling and interoperability
 

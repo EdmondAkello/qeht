@@ -284,11 +284,124 @@ def test_sensitivity():
     check("sheets show the sensitivity rows", html.count("<h3>Sensitivity</h3>") == 3)
 
 
+def _two_channels(n=41, cs=30.0):
+    """A plane falling south with two parallel channels: 20 columns drain to column 10, more
+    ground to column 13; a crossing on column 10 at row 30."""
+    r, c = np.mgrid[0:n, 0:n]
+    z = 200.0 - 0.5 * r + 0.3 * np.minimum(np.abs(c - 10), np.abs(c - 13))
+    return z, np.ones(z.shape, bool), cs
+
+
+def test_size_and_channel():
+    print("\n5. Size-change screening and where the channel went")
+    from ..core.review.sensitivity import (crossing_sensitivity, size_would_change, _Routing,
+                                           channel_note, SIZE_RATIO, SUMMARY_FIELDS)
+    check("size screening: 1.6 and 1/1.6 change it, 1.59 and 0.63 do not",
+          [size_would_change(a, 10.0) for a in (16.0, 6.25, 15.9, 6.3, 10.0)] == [1, 1, 0, 0, 0]
+          and SIZE_RATIO == 1.6)
+    check("size screening: no area or no base gives no answer",
+          size_would_change(None, 1.0) is None and size_would_change(1.0, None) is None
+          and size_would_change(1.0, 0.0) is None)
+    z, valid, cs = _two_channels()
+    rt = _Routing(z, valid, cs, cs, "toward")
+    k = cs * cs / 1e6
+    a10, a13 = (float(rt.acc[30, col]) + 1 for col in (10, 13))
+    check("test surface: two channels of different size at row 30", a13 > 1.6 * a10 > 30, f"{a10} {a13}")
+    # with the crossing between them, the target area decides which channel is reported
+    d1 = rt.nearest_channel((30, 11), 100, cs, cs, k, a10 * k)
+    d2 = rt.nearest_channel((30, 11), 100, cs, cs, k, a13 * k)
+    check("the channel with the closest area is reported, not the nearest one",
+          abs(d1[1] - a10 * k) < 1e-9 and abs(d2[1] - a13 * k) < 1e-9
+          and abs(d1[0] - cs) < 1e-9 and abs(d2[0] - 2 * cs) < 1e-9, f"{d1} {d2}")
+    check("nothing within the radius: no channel",
+          rt.nearest_channel((30, 30), 100, cs, cs, k, a10 * k) is None)
+    check("radius is a distance, not a square: 150 m at 30 m cells stops at 5 cells",
+          rt.nearest_channel((30, 18), 100, cs, cs, k, a13 * k) == (150.0, float(rt.acc[30, 13] + 1) * k)
+          and rt.nearest_channel((30, 19), 100, cs, cs, k, a13 * k) is None)
+    # input point between the channels, run outlet on column 10: a larger radius must not
+    # change the snapped channel here, a high threshold loses the small one
+    err = {"A": {"p10": (a10 * k * 0.6, 100.0), "p90": (a10 * k * 1.2, 120.0)}}
+    rows, summ = crossing_sensitivity(z, valid, cs, cs, [(30, 10)], ["A"], a10 * 0.75, 2, "toward",
+                                      dem_error=err, outlets_rc=[(30, 10)])
+    by = {(r["factor"], r["setting"]): r for r in rows}
+    hi = by[("stream threshold", f"{a10 * 1.5:g} cells")]
+    check("raising the threshold moves the crossing to the larger channel, and its size changes",
+          (hi["outlet_lost"] or hi["outlet_moved"]) and (hi["outlet_lost"] or hi["size_change"] == 1),
+          str(hi))
+    # one cell upstream on the larger channel its area is closer to the base: 3 columns, 1 row away
+    check("the moved or lost row says where the channel is",
+          abs(hi["channel_dist_m"] - cs * 10 ** 0.5) < 1e-9
+          and abs(hi["channel_area_km2"] - (float(rt.acc[29, 13]) + 1) * k) < 1e-9
+          and "95 m" in channel_note(hi), str(hi))
+    check("rows that did not move carry no channel",
+          all(r["channel_dist_m"] is None for r in rows if not (r["outlet_moved"] or r["outlet_lost"])))
+    check("DEM-error rows are screened too: P10 at -40 % changes the size, P90 at +20 % does not",
+          by[("DEM error", "P10")]["size_change"] == 1 and by[("DEM error", "P90")]["size_change"] == 0)
+    s = summ[0]
+    check("summary names the variants that change the size", s["sens_size_change"] == 1
+          and "DEM error (P10)" in s["sens_size_factors"] and "P90" not in s["sens_size_factors"]
+          and set(s) == {k for k, _ in SUMMARY_FIELDS}, str(s))
+    tmp = tempfile.mkdtemp()
+    pkg, ch = _package(os.path.join(tmp, "z.gpkg"))
+    uid = sorted(ch)[0]
+    sens = {uid: [r for r in rows if r["factor"] != "base"]}
+    flat = {uid: {"flat_moved": 1, "area_barnes_km2": 0.1, "area_toward_km2": 0.02}}
+    sens[uid][0].update(outlet_moved=1, channel_dist_m=60.0, channel_area_km2=0.123)
+    reg = build_register(pkg, {"sensitivity": sens, "flat_check": flat})
+    ds = [r for r in reg if r["category"] == "design size"]
+    check("register: one medium design-size finding, labelled screening",
+          len(ds) == 1 and ds[0]["severity"] == "medium" and "screening" in ds[0]["finding"]
+          and "-40 %" in ds[0]["evidence"], str(ds))
+    fm = next(r for r in reg if r["category"] == "flat routing")
+    check("register: the moved-channel finding says where the channel went",
+          fm["severity"] == "high" and "60 m from the outlet" in fm["evidence"], fm["evidence"])
+    html = build_sheets(pkg, reg, {"flat_check": flat, "sensitivity": sens})
+    check("sheets: size change and channel columns, screening note, one-cell note",
+          "size_change" in html and "channel_dist_m" in html and "screening on area alone" in html
+          and "largest within one cell of the outlet" in html)
+
+
+def test_severity_rules(rows):
+    print("\n6. Fills no deeper than one DEM step; proposed crossings in the flat check")
+    tmp = tempfile.mkdtemp()
+    pkg, ch = _package(os.path.join(tmp, "v.gpkg"))
+    one = dict(rows[0], max_depth_m=1.0, nearest_uid=None, nearest_ch_dist_m=None)
+    two = dict(one, max_depth_m=2.0)
+
+    def sev(d, step):
+        r = [x for x in build_register(pkg, {}, depressions=[d], vertical_step_m=step)
+             if x["category"] == "fill"]
+        return r[0]["severity"], r[0]["evidence"]
+    check("whole-metre DEM: a 1 m fill beside the road is medium, and says why",
+          sev(one, 1.0)[0] == "medium" and "one 1 m step" in sev(one, 1.0)[1], str(sev(one, 1.0)))
+    check("whole-metre DEM: a 2 m fill stays high", sev(two, 1.0)[0] == "high")
+    check("centimetre or continuous DEM: a 1 m fill stays high",
+          sev(one, 0.01)[0] == "high" and sev(one, None)[0] == "high")
+    uid = sorted(ch)[0]
+    flat = {uid: {"flat_moved": 1, "area_barnes_km2": 0.1, "area_toward_km2": 0.001}}
+    import sqlite3
+    db = sqlite3.connect(pkg)
+    before = [r["severity"] for r in build_register(pkg, {"flat_check": flat})
+              if r["category"] == "flat routing"]
+    db.executescript("".join(f"DROP TRIGGER IF EXISTS \"{n}\";" for (n,) in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()))
+    db.execute("UPDATE crossings SET status='proposed' WHERE outlet_uid=?", (uid,))
+    db.commit(); db.close()
+    after = [r for r in build_register(pkg, {"flat_check": flat}) if r["category"] == "flat routing"]
+    check("a proposed crossing's moved channel is a note, an input crossing's is high",
+          before == ["high"] and [r["severity"] for r in after] == ["info"], f"{before} {after}")
+    html = build_sheets(pkg, (), {"flat_check": flat})
+    check("its sheet says so without a flag", "one method only (proposed crossing)" in html
+          and "<span class='flag'>moves</span>" not in html)
+
+
 def main():
     rows = test_depressions()
     pkg, reg, flat = test_register(rows)
     test_sheets(pkg, reg, flat, rows)
     test_sensitivity()
+    test_size_and_channel()
+    test_severity_rules(rows)
     print(f"\n{'ALL PASSED' if not FAILURES else 'FAILED: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
 

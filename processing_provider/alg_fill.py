@@ -14,7 +14,7 @@ from qgis.core import (
 )
 
 from .base import QehtAlgorithm
-from ..core.raster import read_dem, write_raster, audit_nodata, audit_resampling, audit_precision
+from ..core.raster import read_dem, write_raster, audit_nodata, audit_resampling, audit_precision, audit_filled_flats
 from ..core.conditioning.fill import fill_depressions, depression_depth
 
 DEM = "DEM"
@@ -77,8 +77,8 @@ class FillDepressionsAlgorithm(QehtAlgorithm):
         feedback.pushInfo(f"{info}  valid cells: {int(valid.sum()):,}")
 
         self.check_size(feedback, info.rows, info.cols)
-        for warning in (audit_nodata(dem, valid, info.nodata) + audit_resampling(dem, valid)
-                        + audit_precision(dem, valid)):
+        coarse = audit_precision(dem, valid)
+        for warning in audit_nodata(dem, valid, info.nodata) + audit_resampling(dem, valid) + coarse:
             feedback.pushWarning("DEM QA: " + warning)
 
         filled, n_filled, seeds = fill_depressions(
@@ -92,6 +92,9 @@ class FillDepressionsAlgorithm(QehtAlgorithm):
             "percent of valid cells raised":
                 100.0 * n_filled / max(1, int(valid.sum())),
         })
+
+        for warning in audit_filled_flats(filled, valid, warned=bool(coarse)):
+            feedback.pushWarning("DEM QA: " + warning)
 
         write_raster(out_path, filled, info, valid=valid,
                      metadata={"QEHT_CONDITIONING": f"QEHT priority-flood fill, min_slope {min_slope:g}",

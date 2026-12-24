@@ -21,6 +21,7 @@ import zlib
 from ..interop import gpkg
 from ..report.run_report import CSS, _e, _fmt, _has, _lines, _table
 from .register import SEVERITY_ORDER
+from .sensitivity import CHANNEL_SEARCH_M, SIZE_RATIO
 
 SHEET_CSS = CSS + """
 .sheet{break-after:page;page-break-after:always;padding-top:6px}
@@ -158,7 +159,7 @@ def build_sheets(package_path, register=(), extra=None, depressions=(), title=No
 
     extra: flat_check {uid: {...}} and sensitivity {uid: [rows]} (rows
     with factor, setting, area_km2, lfp_length_m, d_area_pct, d_lfp_pct,
-    outlet_moved), both optional.
+    outlet_moved, and size_change / channel_* when present), both optional.
     """
     extra = dict(extra or {})
     tables = {t for t, _ in gpkg.list_tables(package_path)}
@@ -211,12 +212,15 @@ def build_sheets(package_path, register=(), extra=None, depressions=(), title=No
         checks = []
         v = flat.get(uid)
         if v:
-            checks.append(("Area, Barnes / toward-lower (km²)",
+            checks.append(("Area, Barnes / toward-lower (km²), largest within one cell of the outlet, "
+                           "so it can differ slightly from the catchment area above",
                            f"{_fmt(v.get('area_barnes_km2'))} / {_fmt(v.get('area_toward_km2'))}"))
             checks.append(("Flat-method change (%)", _fmt(v.get("flat_sensitivity_pct"))
                            + (" <span class='flag'>check</span>" if v.get("flat_sensitive") else "")))
             if v.get("flat_moved"):
-                checks.append(("Channel under other flat method", "<span class='flag'>moves</span>"))
+                checks.append(("Channel under other flat method",
+                               "one method only (proposed crossing)" if c.get("status") == "proposed"
+                               else "<span class='flag'>moves</span>"))
             if _has(v.get("flat_catch_share_pct")):
                 checks.append(("Share of catchment on resolved flats (%)",
                                _fmt(v.get("flat_catch_share_pct"))))
@@ -231,20 +235,39 @@ def build_sheets(package_path, register=(), extra=None, depressions=(), title=No
         if c.get("map_agrees") is not None and c.get("map_agrees") != "":
             checks.append(("On mapped drainage", "yes" if c.get("map_agrees") else
                            f"<span class='flag'>no</span> ({_fmt(c.get('map_river_dist_m'))} m)"))
+        srows = sens.get(uid) or []
+        if any(r.get("size_change") is not None for r in srows):
+            n_s = sum(1 for r in srows if r.get("size_change"))
+            checks.append((f"Structure size would change (screening: area {SIZE_RATIO:g} times larger "
+                           "or smaller)", f"<span class='flag'>{n_s} of {len(srows)} variants</span>"
+                           if n_s else "no variant"))
         if checks:
             P.append("<h3>Checks</h3>" + _kv(checks))
-        srows = sens.get(uid) or []
         if srows:
             cols = ["factor", "setting", "area_km2", "d_area_pct", "lfp_length_m", "d_lfp_pct",
                     "outlet_moved"]
-            P.append("<h3>Sensitivity</h3><p class='sub'>Each row changes one setting from the "
-                     "run; changes are relative to the run's own result.</p>"
-                     + _table(cols, [{col: (_e(r.get(col)) if isinstance(r.get(col), str)
-                                            else ("yes" if col == "outlet_moved" and r.get(col)
-                                                  else ("–" if col == "outlet_moved"
-                                                        else _fmt(r.get(col)))))
-                                      for col in cols} for r in srows],
-                              {"area_km2", "d_area_pct", "lfp_length_m", "d_lfp_pct"}))
+            note = ("Each row changes one setting from the run; changes are relative to the run's "
+                    "own result.")
+            if any(r.get("size_change") is not None for r in srows):
+                cols.append("size_change")
+                note += (" Size change: screening on area alone, no structure was calculated.")
+            if any(r.get("channel_dist_m") is not None for r in srows):
+                cols += ["channel_dist_m", "channel_area_km2"]
+                note += (f" Channel: where the outlet moved or was lost, the stream within "
+                         f"{CHANNEL_SEARCH_M:g} m of the run's outlet whose area is closest to it.")
+            yes_no = {"outlet_moved", "size_change"}
+
+            def cell(r, col):
+                v = r.get(col)
+                if col == "outlet_moved" and r.get("outlet_lost"):
+                    return "lost"
+                if col in yes_no:
+                    return "yes" if v else "–"
+                return _e(v) if isinstance(v, str) else _fmt(v)
+            P.append(f"<h3>Sensitivity</h3><p class='sub'>{note}</p>"
+                     + _table(cols, [{col: cell(r, col) for col in cols} for r in srows],
+                              {"area_km2", "d_area_pct", "lfp_length_m", "d_lfp_pct",
+                               "channel_dist_m", "channel_area_km2"}))
         finds = sorted(by_uid.get(uid, []), key=lambda f: SEVERITY_ORDER[f["severity"]])
         if finds:
             P.append("<h3>Review register</h3>" + _table(

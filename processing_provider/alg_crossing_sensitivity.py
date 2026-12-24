@@ -45,7 +45,12 @@ class CrossingSensitivityAlgorithm(QehtAlgorithm):
             "threshold variants snap the crossing's input point again (a crossing the run kept at "
             "a stored cell, such as a reviewed candidate, starts from its outlet); the flat-method variant "
             "snaps the run's outlet onto the other method's streams. Outlet moved = the snapped outlet is more "
-            "than one cell from the base outlet; lost = no stream within the snap radius.\n\n"
+            "than one cell from the base outlet; lost = no stream within the snap radius. Where it "
+            "moved or was lost, the table gives the stream within 150 m of the outlet whose area is "
+            "closest to the run's, with its distance and area.\n\n"
+            "<b>Size change</b> marks a variant whose area is at least 1.6 times the run's, or at most "
+            "1/1.6 of it: a structure sized on it would probably be another size. This is a screening "
+            "on area alone; no design flow or structure is calculated.\n\n"
             "Writes the long table (one row per crossing and variant) and a summary (largest "
             "change in area and flow path per crossing and the factor behind it). Give the "
             "filled DEM the run routed on; the run's flow direction is optional and saves "
@@ -96,5 +101,8 @@ class CrossingSensitivityAlgorithm(QehtAlgorithm):
         for s in top:
             feedback.pushInfo(f"{s['outlet_uid']}: area up to {s['sens_max_area_pct']:.0f} % "
                               f"({s['sens_area_factor']})")
+        sized = [s["outlet_uid"] for s in summ if s["sens_size_change"]]
+        feedback.pushInfo("Structure size would probably change (screening, area 1.6 times larger or "
+                          "smaller): " + (", ".join(sized) if sized else "no crossing"))
         feedback.pushInfo(f"{len(summ)} crossing(s) -> {out}")
         return result

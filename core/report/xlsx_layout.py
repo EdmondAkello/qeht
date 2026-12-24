@@ -158,9 +158,10 @@ def workbook_sheets(package_path, extra=None, register=None, sensitivity=None):
         cols = [k for k, _ in SENSITIVITY_FIELDS]
         sheets.append(Sheet("Sensitivity", [c.replace("_", " ").capitalize() for c in cols],
                             [[r.get(c) for c in cols] for r in sensitivity],
-                            units=["", "", "", "km²", "%", "m", "%", "0/1", "0/1"],
-                            formats=[None, None, None, "0.000", "0.0", "0", "0.0", None, None],
-                            widths=[11, 16, 34, 11, 10, 11, 10, 10, 10], freeze=(2, 1)))
+                            units=["", "", "", "km²", "%", "m", "%", "0/1", "0/1", "0/1", "m", "km²"],
+                            formats=[None, None, None, "0.000", "0.0", "0", "0.0", None, None, None, "0",
+                                     "0.000"],
+                            widths=[11, 16, 34, 11, 10, 11, 10, 10, 10, 10, 10, 11], freeze=(2, 1)))
     from ..interop.field_dictionary import METADATA_KEYS
     meaning = dict(METADATA_KEYS)
     md = gpkg.read_table(package_path, "qeht_run_metadata")

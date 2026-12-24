@@ -4,6 +4,13 @@ All notable changes to QEHT are recorded here. Versions follow the
 development history of the numerical core and Processing tools.
 
 ## [Unreleased]
+### Added
+- **Crossing sensitivity: would the size change?** A variant whose area is at least 1.6 times the run's, or at most 1/1.6 of it, is marked `size_change` in the sensitivity table. It is a screening on area alone. The summary names the variants, the review register lists the crossing as medium, and the crossing sheet shows it.
+- **Crossing sensitivity: where did the channel go?** When a variant moves the outlet or loses the stream, the table gives the stream within 150 m whose area is closest to the run's, with its distance and area (`channel_dist_m`, `channel_area_km2`). The register's moved-channel findings and the crossing sheets show it. Up to 1.3 there was only a flag.
+- **Flats after filling.** The vertical-precision audit says nothing about continuous elevations. When 10 % or more of the cells have no lower neighbour after filling, Fill depressions and the pipeline now add a DEM check. The precision audit also reports the ratio with the median drop beside the mean-based one, and Prepare DEM logs both.
+### Changed
+- **Review register severities.** A fill against the road counts as high only when it is deeper than one storage step of the DEM; on a whole-metre DEM a single 1 m fill is now medium. A crossing that QEHT proposed at a sag, where no channel is expected, gets a note instead of a high "channel runs elsewhere" finding, and the pipeline's warning leaves it out.
+- Crossing sheets say that the Barnes and toward-lower areas are the largest within one cell of the outlet, so they can differ slightly from the catchment area. A lost outlet reads *lost* in the sensitivity table.
 ### Fixed
 - `CITATION.cff`: the schema version had been changed to 1.3.0 with the plugin version, which made the file invalid. It is 1.2.0 again.
 - `tools/dev/run_tests.sh` left out three of the 28 pure suites (`review`, `dem_inputs`, `dem_precision`) and did not scan `tools/` with Bandit. It now runs every `tests/test_*.py` and scans what CI scans.
