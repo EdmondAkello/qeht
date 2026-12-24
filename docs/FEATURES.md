@@ -63,7 +63,7 @@ example
     python -m qeht.tests.test_interop     # outlet_uid, slopes, the package and its golden fixture
 
 and `tools/dev/run_tests.sh` (in the repository, not the plugin zip) runs every
-suite, the QGIS smoke test (`tests/qgis_smoke.py`, 86 checks) and the end-to-end
+suite, the QGIS smoke test (`tests/qgis_smoke.py`, 92 checks) and the end-to-end
 pipeline test (`tests/qgis_e2e.py`, 25 checks). Run them after any change to the
 core, and before trusting any output on a real project.
 
