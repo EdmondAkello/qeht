@@ -22,10 +22,12 @@ def package_review(package, raw=None, filled=None, valid=None, info=None, settin
     from ..core.review.depressions import depression_table
     from ..core.review.register import build_register
     from ..core.review.sheets import alignment_from_package
+    from ..core.raster import vertical_quantum
     settings = dict(settings or {})
-    deps, summ = [], None
+    deps, summ, step = [], None, None
     if raw is not None and filled is not None:
         al = alignment_from_package(package)
+        step = vertical_quantum(raw, valid)
         xs = [(c["outlet_uid"], c["chainage_m"]) for c in
               gpkg.read_table(package, "crossings", with_geometry=False)
               if c.get("chainage_m") is not None]
@@ -33,7 +35,8 @@ def package_review(package, raw=None, filled=None, valid=None, info=None, settin
                                          crossings=xs or None, **settings)
     reg = build_register(package, {"warnings": list(warnings), "dem_audit": dem_audit,
                                    "flat_check": flat or {}, "sensitivity": sensitivity or {}},
-                         depressions=deps, near_m=settings.get("near_m", 100.0))
+                         depressions=deps, near_m=settings.get("near_m", 100.0),
+                         vertical_step_m=step)
     return reg, deps, summ
 
 

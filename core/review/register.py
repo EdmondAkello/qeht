@@ -14,14 +14,17 @@ nothing is recalculated. Severity:
 
     high    the result at that crossing may be wrong (truncated catchment,
             crossing position depends on flat routing, deep fill against
-            the road far from any crossing)
+            the road far from any crossing and deeper than one vertical
+            step of the DEM)
     medium  the result depends on a modelling choice or on DEM error
             (flat-method area change, uncertainty switching, area moves
-            >25 % with the snap radius or stream threshold, mapped
-            drainage disagrees, DEM warnings, deep fill near the road)
+            >25 % with the snap radius or stream threshold, a structure
+            size would probably change, mapped drainage disagrees, DEM
+            warnings, deep fill near the road)
     low     worth noting (outlet snapped far, Tc outside the calibration
             range of most methods, missing USLE K, non-monotonic flow path)
-    info    run notes (proposed crossings, other warnings)
+    info    run notes (proposed crossings and the flat-method check at
+            them, other warnings)
 
 No QGIS imports, no GDAL.
 """
@@ -30,6 +33,7 @@ import csv
 import math
 
 from ..interop import gpkg
+from .sensitivity import SIZE_RATIO, channel_note
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
@@ -61,7 +65,7 @@ def _f(v, nd=1):
     return "–" if f is None else f"{f:,.{nd}f}"
 
 
-def build_register(package_path, extra=None, depressions=None, near_m=100.0):
+def build_register(package_path, extra=None, depressions=None, near_m=100.0, vertical_step_m=None):
     """-> list of register rows (dicts with REGISTER_FIELDS keys), sorted by
     severity then chainage, IDs R-001...
 
@@ -71,6 +75,9 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
     the area by more than 25 % or lose the stream are listed; the flat
     method and DEM error have their own findings). depressions: rows from
     core.review.depressions.depression_table (flagged rows are listed).
+    vertical_step_m: storage step of the DEM (core.raster.vertical_quantum).
+    A fill no deeper than one step can be rounding alone, so it is never
+    high; None (continuous elevations, or not known) applies no limit.
     """
     extra = dict(extra or {})
     tables = {t for t, _ in gpkg.list_tables(package_path)}
@@ -105,12 +112,21 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
                 f"area {_f(k.get('area_km2'), 3)} km²",
                 "Re-run with a larger clip buffer or without clipping.")
         v = flat.get(uid) or {}
-        if v.get("flat_moved"):
+        all_rows = sens.get(uid) or []
+        if v.get("flat_moved") and c.get("status") == "proposed":
+            # QEHT put it at a sag or a flat stretch, not on a stream: no channel is expected here
+            add("info", "flat routing", uid, ch,
+                "A proposed crossing has a channel under one flat method only",
+                f"area Barnes {_f(v.get('area_barnes_km2'), 3)} km², toward-lower "
+                f"{_f(v.get('area_toward_km2'), 3)} km²",
+                "Consider it when adopting or deleting the proposed crossing.")
+        elif v.get("flat_moved"):
+            went = next((channel_note(r) for r in all_rows if r.get("factor") == "flat method"), "")
             add("high", "flat routing", uid, ch,
                 "The channel at this crossing runs elsewhere under the other flat method",
                 f"area Barnes {_f(v.get('area_barnes_km2'), 3)} km², toward-lower "
                 f"{_f(v.get('area_toward_km2'), 3)} km²; flat share of catchment "
-                f"{_f(v.get('flat_catch_share_pct'))} %",
+                f"{_f(v.get('flat_catch_share_pct'))} %" + (f"; {went}" if went else ""),
                 "Confirm the channel position on mapped drainage, imagery or on site.")
         elif v.get("flat_sensitive"):
             add("medium", "flat routing", uid, ch,
@@ -155,7 +171,7 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
             add("low", "soil", uid, ch, "The soil source gave no USLE K for this catchment",
                 f"soil coverage {_f(k.get('soil_coverage_pct'))} %",
                 "Supply K from another source before using the erosion results.")
-        srows = [r for r in (sens.get(uid) or [])
+        srows = [r for r in all_rows
                  if r.get("factor") in ("snap radius", "stream threshold")]
         big = [r for r in srows if r.get("outlet_lost") or (
             r.get("d_area_pct") is not None and abs(r["d_area_pct"]) > SENS_AREA_PCT)]
@@ -164,8 +180,17 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
                 "; ".join(f"{r['factor']} {r['setting']}: " + (
                     "no stream in reach" if r.get("outlet_lost") else
                     f"area {r['d_area_pct']:+.0f} %" + (" (outlet moves)" if r.get("outlet_moved") else ""))
+                    + (f", {channel_note(r)}" if channel_note(r) else "")
                     for r in big),
                 "Check that the outlet sits on the intended channel; move the input point onto it.")
+        sized = [r for r in all_rows if r.get("size_change")]
+        if sized:
+            add("medium", "design size", uid, ch,
+                "A structure sized on this area would probably change size (screening)",
+                f"area at least {SIZE_RATIO:g} times larger or smaller with "
+                + "; ".join(f"{r['factor']} {r['setting']}: {r['d_area_pct']:+.0f} %" for r in sized),
+                "Settle the catchment area before sizing the structure. This is a screening on area "
+                "alone: no design flow or structure was calculated.")
         if c.get("status") == "proposed":
             add("info", "coverage", uid, ch, "Proposed crossing from the coverage check",
                 c.get("proposed_reason") or "", "Adopt or delete it, then Renumber and relink.")
@@ -185,13 +210,16 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0):
         if not d.get("flag"):
             continue
         far = d.get("nearest_uid") is None or (d.get("nearest_ch_dist_m") or 0) > near_m
-        sev = "high" if d["flag"] == "deep_at_road" and far else "medium"
+        # up to one storage step (with float32 rounding) a fill can be rounding alone
+        one_step = bool(vertical_step_m) and d["max_depth_m"] <= 1.02 * vertical_step_m
+        sev = "high" if d["flag"] == "deep_at_road" and far and not one_step else "medium"
         add(sev, "fill", d.get("nearest_uid") if not far else "", d.get("chainage_m"),
             "Deep fill against the road" if d["flag"] == "deep_at_road" else "Deep fill near the road",
             f"depression {d['dep_id']}: max {d['max_depth_m']:.2f} m, {d['area_m2']:,.0f} m², "
             f"{d['volume_m3']:,.0f} m³, {_f(d.get('dist_road_m'), 0)} m from the centreline"
             + ("" if d.get("nearest_uid") is None else
-               f"; nearest crossing {d['nearest_uid']} at {_f(d.get('nearest_ch_dist_m'), 0)} m"),
+               f"; nearest crossing {d['nearest_uid']} at {_f(d.get('nearest_ch_dist_m'), 0)} m")
+            + (f"; no deeper than one {vertical_step_m:g} m step of the DEM" if one_step else ""),
             "Check for a culvert the DEM does not show or a missing one; burn it in if it exists."
             if far else "Check that the nearby crossing drains this depression.")
 

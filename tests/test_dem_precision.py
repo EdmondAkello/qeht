@@ -10,7 +10,8 @@ import sys
 import numpy as np
 
 from ..core.raster import (vertical_quantum, mean_steepest_drop, precision_stats,
-                           audit_precision, audit_resampling, resampling_stats)
+                           audit_precision, audit_resampling, resampling_stats,
+                           audit_filled_flats, filled_flat_share)
 
 FAILURES = []
 
@@ -81,6 +82,42 @@ def test_audit_precision():
     check("1 cm steps reported in centimetres", (not w) or "1 cm" in w[0])
 
 
+def test_median_and_filled_flats():
+    print("\n3b. Median-based ratio and flats after filling")
+    # 3 of 4 columns level, 1 of 4 dropping 8 m: the mean is lifted by the few steep cells
+    z = np.repeat(np.repeat(-8.0 * np.arange(10.0), 4)[None, :], 20, axis=0)
+    v = np.ones(z.shape, bool)
+    st = precision_stats(z, v)
+    check("median drop 0 where most cells are level, although the mean ratio passes 1",
+          st["median_drop"] == 0.0 and st["ratio_median"] == 0.0 and st["ratio"] > 1.0, str(st))
+    w = audit_precision(z, v)
+    check("the audit gives both ratios", len(w) == 1 and "0.0 with the median drop" in w[0], str(w))
+    st = precision_stats(z + np.random.default_rng(2).normal(0, 0.01, z.shape), v)
+    check("continuous elevations: no ratios, but both drops", st["ratio"] is None
+          and st["ratio_median"] is None and st["median_drop"] is not None)
+    # 40 x 40 tilted plane; a level 20 x 16 patch: its cells have no lower neighbour except the
+    # row next to the lower ground
+    r, c = np.mgrid[0:40, 0:40]
+    p = 100.0 - 0.37 * r - 0.0123 * c
+    vp = np.ones(p.shape, bool)
+    check("a sloping plane has no flat cells after filling", filled_flat_share(p, vp) == 0.0)
+    q = p.copy()
+    q[10:30, 10:26] = q[29, 25]
+    share = filled_flat_share(q, vp)
+    low = np.array([[q[i - 1:i + 2, j - 1:j + 2].min() < q[i, j] for j in range(1, 39)] for i in range(1, 39)])
+    check("share = interior cells without a lower neighbour (counted one by one)",
+          abs(share - float((~low).mean())) < 1e-12 and 0.10 < share < 0.25, f"{share:.4f}")
+    check("a continuous DEM with that share gets a note, whatever its step",
+          audit_precision(q, vp) == [] and len(audit_filled_flats(q, vp)) == 1
+          and f"{100 * share:.1f}%" in audit_filled_flats(q, vp)[0])
+    check("no second note after a precision warning, none below the threshold",
+          audit_filled_flats(q, vp, warned=True) == [] and audit_filled_flats(p, vp) == []
+          and audit_filled_flats(q, vp, threshold=share + 0.01) == [])
+    vq = vp.copy()
+    vq[10:30, 10:26] = False
+    check("NoData cells and the cells beside them are not counted", filled_flat_share(q, vq) == 0.0)
+
+
 def _warp(z, resample, rotate_deg=0.0):
     """Warp a geographic float grid (1 arcsec near 1 S, 36.5 E) to UTM 37S at 30 m."""
     from osgeo import gdal
@@ -130,6 +167,7 @@ def main():
     test_quantum()
     test_drop()
     test_audit_precision()
+    test_median_and_filled_flats()
     test_sloped_ties()
     print(f"\n{'ALL PASS' if not FAILURES else f'{len(FAILURES)} FAILURE(S)'}")
     return 1 if FAILURES else 0

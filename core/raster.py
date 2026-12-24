@@ -244,28 +244,79 @@ def vertical_quantum(array, valid, candidates=QUANTUM_CANDIDATES, need=0.999, sa
     return None
 
 
-def mean_steepest_drop(array, valid):
-    """Mean over valid cells of the steepest drop (elevation units) to any of the 8 neighbours.
-
-    Cells with no lower neighbour count as zero. This is the "average drop
-    per pixel" of Gyasi-Agyei et al. (1995), computed on the DEM as given.
-    """
+def _steepest_drops(array, valid):
+    """Steepest drop to any of the 8 neighbours at every valid cell (zero without a lower one)."""
     v = np.asarray(valid, dtype=bool)
     z = np.where(v, np.asarray(array, dtype=np.float64), np.nan)
     best = np.zeros(z.shape)
     for nb in _neighbour_stack(z):
         with np.errstate(invalid="ignore"):
             best = np.fmax(best, z - nb)
-    vals = best[v]
+    return best[v]
+
+
+def mean_steepest_drop(array, valid):
+    """Mean over valid cells of the steepest drop (elevation units) to any of the 8 neighbours.
+
+    Cells with no lower neighbour count as zero. This is the "average drop
+    per pixel" of Gyasi-Agyei et al. (1995), computed on the DEM as given.
+    """
+    vals = _steepest_drops(array, valid)
     return float(np.nanmean(vals)) if vals.size else 0.0
 
 
 def precision_stats(array, valid):
-    """Vertical quantum, mean steepest drop per pixel and their ratio (None when continuous)."""
+    """Vertical quantum, mean and median steepest drop per pixel and their ratios to it.
+
+    The ratios are None when the elevations are continuous. A few steep
+    slopes can lift the mean of a mostly flat DEM; the median shows the
+    typical cell.
+    """
     a, v = _central_window(np.asarray(array), np.asarray(valid, dtype=bool), AUDIT_WINDOW_CELLS)
     q = vertical_quantum(a, v)
-    drop = mean_steepest_drop(a, v)
-    return {"quantum": q, "mean_drop": drop, "ratio": (drop / q) if q else None}
+    vals = _steepest_drops(a, v)
+    drop = float(np.nanmean(vals)) if vals.size else 0.0
+    med = float(np.nanmedian(vals)) if vals.size else 0.0
+    return {"quantum": q, "mean_drop": drop, "ratio": (drop / q) if q else None,
+            "median_drop": med, "ratio_median": (med / q) if q else None}
+
+
+FILLED_FLAT_SHARE = 0.10         # share of filled cells without a lower neighbour that is noted
+
+
+def filled_flat_share(filled, valid):
+    """Share of the valid cells of a filled DEM with no lower neighbour (central window of large
+    DEMs). Cells on the edge of the data are left out: they drain off the grid."""
+    a, v = _central_window(np.asarray(filled), np.asarray(valid, dtype=bool), AUDIT_WINDOW_CELLS)
+    z = np.where(v, a.astype(np.float64), np.nan)
+    inner, lower = v.copy(), np.zeros(v.shape, dtype=bool)
+    for nb in _neighbour_stack(z):
+        inner &= np.isfinite(nb)
+        with np.errstate(invalid="ignore"):
+            lower |= nb < z
+    n = int(inner.sum())
+    return float((inner & ~lower).sum()) / n if n else 0.0
+
+
+def audit_filled_flats(filled, valid, warned=False, threshold=FILLED_FLAT_SHARE):
+    """Note a DEM whose filled surface is flat over a large share, whatever its storage step.
+
+    audit_precision has nothing to say about continuous elevations, yet a
+    floating-point DEM of a plain can be as flat after filling as a coarse
+    one: noise makes pits, and filling turns them into flats whose flow
+    directions the flat method decides. `warned`: audit_precision already
+    gave a warning for this DEM, so no second one is needed. threshold: a
+    review setting (10 % of the cells, as in the Flow direction tool), not a
+    published limit.
+    """
+    share = 0.0 if warned else filled_flat_share(filled, valid)
+    if share < threshold:
+        return []
+    return [f"{100 * share:.1f}% of the cells have no lower neighbour after filling, so the flat "
+            "method and not the terrain sets the flow direction there. Lakes and flattened areas "
+            "count as well. The storage step of the elevations is not the cause. Check crossings "
+            "on low-relief ground with the flat-method check and the sensitivity table, mapped "
+            "drainage or a site visit."]
 
 
 def audit_precision(array, valid, caution_ratio=10.0):
@@ -278,7 +329,9 @@ def audit_precision(array, valid, caution_ratio=10.0):
     condition necessary but not sufficient, and note that the threshold was
     fixed only to within a factor of ten. So: below 1 is a warning; below
     caution_ratio (10) is a caution that crossings on low-relief ground may
-    depend on how flats are routed. Continuous DEMs return no warning.
+    depend on how flats are routed. The median-based ratio is given beside
+    the mean-based one, which decides. Continuous DEMs return no warning:
+    audit_filled_flats covers them once they are filled.
     """
     st = precision_stats(array, valid)
     q, r = st["quantum"], st["ratio"]
@@ -286,7 +339,7 @@ def audit_precision(array, valid, caution_ratio=10.0):
         return []
     step = f"{q:g} m" if q >= 0.1 else f"{100 * q:g} cm"
     head = (f"Elevations are stored in steps of {step}, and the mean steepest drop per cell is "
-            f"{st['mean_drop']:.2f} m (ratio {r:.1f}). ")
+            f"{st['mean_drop']:.2f} m (ratio {r:.1f}; {st['ratio_median']:.1f} with the median drop). ")
     if r < 1.0:
         return [head + "That is below the adequacy ratio of 1 proposed by Gyasi-Agyei et al. (1995): "
                 "much of the terrain is flat at this precision, so stream positions and catchment "

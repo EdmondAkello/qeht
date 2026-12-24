@@ -23,8 +23,22 @@ arriving there (the full-catchment longest flow path). `outlet_moved` is
 1 when the snapped outlet is more than one cell from the base outlet;
 `outlet_lost` when no stream is within the snap radius.
 
+Two additions help to judge a change (Unreleased):
+
+    size_change    1 when the variant's area is at least SIZE_RATIO (1.6)
+                   times the base or at most 1/1.6 of it (+60 % or -37.5 %):
+                   a structure sized on it would probably be another size.
+                   A screening label, not a hydraulic result: no design flow
+                   or culvert is calculated
+    channel_*      where the channel went, when the outlet moved or was
+                   lost: of the variant's stream cells within CHANNEL_SEARCH_M
+                   (150 m) of the base outlet, the one whose area is closest
+                   to the base (as a ratio), with its distance and area.
+                   Blank when there is no stream that near
+
 Long table: one row per crossing and variant. Summary per crossing: the
-largest |change| in area and in flow path, and the factor behind it.
+largest |change| in area and in flow path, the factor behind it, and the
+variants that would change the size.
 
 No QGIS imports, no GDAL.
 """
@@ -42,12 +56,17 @@ SENSITIVITY_FIELDS = [
     ("outlet_uid", "str"), ("factor", "str"), ("setting", "str"), ("area_km2", "float"),
     ("d_area_pct", "float"), ("lfp_length_m", "float"), ("d_lfp_pct", "float"),
     ("outlet_moved", "int"), ("outlet_lost", "int"),
+    ("size_change", "int"), ("channel_dist_m", "float"), ("channel_area_km2", "float"),
 ]
 SUMMARY_FIELDS = [
     ("outlet_uid", "str"), ("base_area_km2", "float"), ("base_lfp_length_m", "float"),
     ("sens_max_area_pct", "float"), ("sens_area_factor", "str"),
     ("sens_max_lfp_pct", "float"), ("sens_lfp_factor", "str"), ("sens_moved", "str"),
+    ("sens_size_change", "int"), ("sens_size_factors", "str"),
 ]
+
+SIZE_RATIO = 1.6            # screening: area ratio at which a structure size would probably change
+CHANNEL_SEARCH_M = 150.0    # how far from the base outlet a moved channel is looked for
 
 
 class _Routing(object):
@@ -82,6 +101,34 @@ class _Routing(object):
             return None
         return {"cell": (r, c), "area_km2": (float(self.acc[r, c]) + 1.0) * cell_km2,
                 "lfp_length_m": float(self.length[r * self.acc.shape[1] + c])}
+
+
+    def nearest_channel(self, rc, thr, cw, ch, cell_km2, target_km2, radius_m=CHANNEL_SEARCH_M):
+        """Stream cell within radius_m of rc (at least its 8 neighbours) whose area is closest to
+        target_km2 as a ratio, the nearer one on a tie -> (distance m, area km2) or None."""
+        s = self.streams(thr)
+        kr, kc = max(1, int(radius_m // ch)), max(1, int(radius_m // cw))
+        r0, c0 = max(rc[0] - kr, 0), max(rc[1] - kc, 0)
+        rr, cc = np.nonzero(s[r0:rc[0] + kr + 1, c0:rc[1] + kc + 1])
+        if not rr.size or not target_km2:
+            return None
+        rr, cc = rr + r0, cc + c0
+        dist = np.hypot((rr - rc[0]) * ch, (cc - rc[1]) * cw)
+        near = dist <= max(radius_m, math.hypot(cw, ch) * 1.0001)
+        if not near.any():
+            return None
+        rr, cc, dist = rr[near], cc[near], dist[near]
+        area = (self.acc[rr, cc].astype(np.float64) + 1.0) * cell_km2
+        i = np.lexsort((dist, np.abs(np.log(area / target_km2))))[0]
+        return float(dist[i]), float(area[i])
+
+
+def size_would_change(area, base, ratio=SIZE_RATIO):
+    """1 / 0 for an area at least `ratio` times the base or at most 1/ratio of it; None without both."""
+    if area is None or not base:
+        return None
+    q = area / base
+    return int(q >= ratio * (1 - 1e-9) or q <= (1 + 1e-9) / ratio)
 
 
 def _pct(v, base):
@@ -138,7 +185,9 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
                      "setting": (f"run outlet, {flat_method}" if orc is not None else
                                  f"{flat_method}, snap {snap} cells, threshold {thr:g} cells"),
                      "area_km2": ba, "d_area_pct": 0.0 if b else None, "lfp_length_m": bl,
-                     "d_lfp_pct": 0.0 if b else None, "outlet_moved": 0, "outlet_lost": int(b is None)})
+                     "d_lfp_pct": 0.0 if b else None, "outlet_moved": 0, "outlet_lost": int(b is None),
+                     "size_change": 0 if b else None, "channel_dist_m": None,
+                     "channel_area_km2": None})
         mine = []
         # The variants re-snap from where the run itself started. A crossing the run kept at
         # a stored cell (a reviewed road-crossing candidate, a relinked package) was not
@@ -159,7 +208,13 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
                    "d_area_pct": _pct(m["area_km2"], ba) if m else None,
                    "lfp_length_m": m["lfp_length_m"] if m else None,
                    "d_lfp_pct": _pct(m["lfp_length_m"], bl) if m else None,
-                   "outlet_moved": moved, "outlet_lost": int(m is None)}
+                   "outlet_moved": moved, "outlet_lost": int(m is None),
+                   "size_change": size_would_change(m["area_km2"] if m else None, ba),
+                   "channel_dist_m": None, "channel_area_km2": None}
+            if b and (moved or m is None):
+                found = rt.nearest_channel(b["cell"], th, cw, ch, cell_km2, ba)
+                if found:
+                    row["channel_dist_m"], row["channel_area_km2"] = found
             rows.append(row)
             mine.append(row)
         for q in ("p10", "p90"):
@@ -168,7 +223,9 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
                 row = {"outlet_uid": uid, "factor": "DEM error", "setting": q.upper(),
                        "area_km2": v[0], "d_area_pct": _pct(v[0], ba),
                        "lfp_length_m": v[1], "d_lfp_pct": _pct(v[1], bl),
-                       "outlet_moved": None, "outlet_lost": None}
+                       "outlet_moved": None, "outlet_lost": None,
+                       "size_change": size_would_change(v[0], ba),
+                       "channel_dist_m": None, "channel_area_km2": None}
                 rows.append(row)
                 mine.append(row)
 
@@ -182,10 +239,13 @@ def crossing_sensitivity(filled, valid, cell_width, cell_height, inputs_rc, uids
         wl, fl = worst("d_lfp_pct")
         moved = sorted({f"{r['factor']} ({r['setting']})" for r in mine
                         if r.get("outlet_moved") or r.get("outlet_lost")})
+        sized = [f"{r['factor']} ({r['setting']})" for r in mine if r["size_change"]]
         summary.append({"outlet_uid": uid, "base_area_km2": ba, "base_lfp_length_m": bl,
                         "sens_max_area_pct": wa, "sens_area_factor": fa,
                         "sens_max_lfp_pct": wl, "sens_lfp_factor": fl,
-                        "sens_moved": "; ".join(moved)})
+                        "sens_moved": "; ".join(moved),
+                        "sens_size_change": int(bool(sized)) if b else None,
+                        "sens_size_factors": "; ".join(sized)})
     if progress:
         progress(1.0, "Sensitivity done")
     return rows, summary
@@ -229,6 +289,16 @@ def package_inputs(package_path, geotransform, shape):
                 "snap_cells": int(num("snap_radius_cells", 5)),
                 "flat_method": "toward" if method.startswith("toward") else "barnes"}
     return uids, rc, settings, err, orc
+
+
+def channel_note(row):
+    """'closest channel 60 m away, 1.23 km²' for a row whose outlet moved or was lost, else ''."""
+    if not (row.get("outlet_moved") or row.get("outlet_lost")):
+        return ""
+    if row.get("channel_dist_m") is None:
+        return f"no channel within {CHANNEL_SEARCH_M:g} m" if "channel_dist_m" in row else ""
+    return (f"closest matching channel {row['channel_dist_m']:,.0f} m from the outlet, "
+            f"{row['channel_area_km2']:,.3f} km²")
 
 
 def by_uid(rows):

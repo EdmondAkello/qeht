@@ -450,7 +450,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 </ol>
 
 <h3>Vertical precision</h3>
-<p>Many global DEMs store elevations in whole metres (ALOS AW3D30, SRTM), even in a floating-point file. On low relief, a whole-metre step turns gentle slopes into flats and ties, and the flat method then decides the drainage. QEHT reads the storage step <i>q</i> and the mean steepest drop per cell, and reports their ratio. Gyasi-Agyei et al. (1995) proposed that a ratio above 1 is adequate for drainage-network extraction; Walker and Willgoose (1999) found that condition necessary but not sufficient. QEHT warns below 1 and adds a caution below 10. Prepare DEM, Fill, D8 flow direction and the pipeline all run this check; a continuous DEM (FABDEM, or any DEM after bilinear resampling) is not assessed.</p>
+<p>Many global DEMs store elevations in whole metres (ALOS AW3D30, SRTM), even in a floating-point file. On low relief, a whole-metre step turns gentle slopes into flats and ties, and the flat method then decides the drainage. QEHT reads the storage step <i>q</i> and the mean steepest drop per cell, and reports their ratio. Gyasi-Agyei et al. (1995) proposed that a ratio above 1 is adequate for drainage-network extraction; Walker and Willgoose (1999) found that condition necessary but not sufficient. QEHT warns below 1 and adds a caution below 10. Prepare DEM, Fill, D8 flow direction and the pipeline all run this check; the message also gives the ratio with the median drop, which a few steep slopes do not lift. A continuous DEM (any DEM after bilinear resampling, for example) has no step to assess, but it can still be flat: when 10 % or more of the cells have no lower neighbour after filling, Fill and the pipeline add a DEM check that says so. The 10 % is a review setting, not a published limit.</p>
 <div class="tip"><b>After a precision warning</b>Prefer a floating-point product of the same area if there is one, and read the flat-method check and the sensitivity table for every crossing on low relief.</div>
 
 <h2 id="routing"><span class="sec">11</span>Fill, flow direction and flats</h2>
@@ -787,11 +787,12 @@ processing.run("qeht:hydrologypipeline", {
   <tbody>
     <tr><td><span class="sev h">high</span></td><td>Truncated catchment</td><td><code>truncated = 1</code>: the area is a lower bound (section 13)</td></tr>
     <tr><td><span class="sev h">high</span></td><td>Catchment on the clip edge</td><td><code>clip_edge = 1</code> after an auto-clip (section 20)</td></tr>
-    <tr><td><span class="sev h">high</span></td><td>Channel moves with the flat method</td><td><code>flat_moved = 1</code> (section 11)</td></tr>
-    <tr><td><span class="sev h">high</span></td><td>Deep fill against the road, no crossing near</td><td>A fill at least 1 m deep touches the road and no crossing is within 100 m of chainage (section 33)</td></tr>
+    <tr><td><span class="sev h">high</span></td><td>Channel moves with the flat method</td><td><code>flat_moved = 1</code> at an input crossing (section 11). At a crossing QEHT proposed it is only a note (info)</td></tr>
+    <tr><td><span class="sev h">high</span></td><td>Deep fill against the road, no crossing near</td><td>A fill at least 1 m deep touches the road and no crossing is within 100 m of chainage (section 33). The fill must also be deeper than one storage step of the DEM: on a whole-metre DEM a 1 m fill is listed as medium</td></tr>
     <tr><td><span class="sev m">medium</span></td><td>Area changes with the flat method</td><td><code>flat_sensitive = 1</code> (more than 10 %)</td></tr>
     <tr><td><span class="sev m">medium</span></td><td>Unstable under DEM error</td><td>The area switched or the stream was lost in any realisation (section 21)</td></tr>
     <tr><td><span class="sev m">medium</span></td><td>Area depends on the snap radius or threshold</td><td>A variant in the sensitivity table changes the area by more than 25 % or loses the stream (section 32)</td></tr>
+    <tr><td><span class="sev m">medium</span></td><td>Structure size would probably change (screening)</td><td>A variant in the sensitivity table makes the area at least 1.6 times larger or smaller (section 32)</td></tr>
     <tr><td><span class="sev m">medium</span></td><td>Outlet off mapped drainage; other deep fills near the road; DEM checks</td><td><code>map_agrees = 0</code>; flagged fills not listed as high; each DEM audit warning</td></tr>
     <tr><td><span class="sev l">low</span></td><td>Far snap; Tc outside calibration; rising flow path; no USLE K</td><td>Snap over 2.5 cells; more than half the Tc methods outside their range; <code>lfp_nonmonotonic</code>; a soil source was given but K is empty</td></tr>
     <tr><td>info</td><td>Proposed crossings; input crossings with no structure-on-site record; other run warnings</td><td>For the record</td></tr>
@@ -817,6 +818,8 @@ processing.run("qeht:hydrologypipeline", {
   <li>the DEM-error P10 and P90, copied from the uncertainty run when there is one.</li>
 </ul>
 <p>Each row gives the value, its change from the run in per cent, whether the outlet moved more than one cell, and whether the stream was lost. The base row is the run's own outlet, so it equals the package. The summary per crossing gives the largest change and the choice behind it. Proposed crossings are left out, because the coverage check delineates them against the embankment.</p>
+<p><b>Size change</b> marks a variant whose area is at least 1.6 times the run's, or at most 1/1.6 of it: a structure sized on that area would probably be another size. It is a screening on area alone. No design flow or structure is calculated, and an unmarked crossing has not been cleared.</p>
+<p>Where the outlet moved or the stream was lost, the table also says <b>where the channel went</b>: the stream within 150 m of the run's outlet whose area is closest to it, with its distance and area. A close match means that the same channel runs beside the crossing, so the crossing point needs correcting; a poor match, or none, means that the water goes elsewhere.</p>
 <p>A crossing whose area hardly moves under every variant rests on the terrain. One that doubles when the snap radius doubles is sitting next to a larger stream; one that moves with the threshold sits near a channel head. Both need the crossing's position checked on imagery or on site before its area is used.</p>
 <figure>
   <img src="figures/chart_sensitivity.png" alt="Largest change per crossing">
