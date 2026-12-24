@@ -10,7 +10,8 @@ PARENT="$(dirname "$REPO")"
 [ "$(basename "$REPO")" = "qeht" ] || { echo "rename/clone the repo folder as 'qeht'"; exit 2; }
 cd "$PARENT"
 PY=${PY:-python3.12}
-SUITES="core interop crossings soils soils_any flats erosion alignment morphometry runoff channel coverage rainfall report floodplain quicklooks section corridor_sti prepare_dem tc exports mapped autoclip scenario uncertainty"
+# every tests/test_*.py, as ci_pure.sh does, so a new suite cannot be left out
+SUITES=$(cd qeht/tests && ls test_*.py | sed 's/^test_//; s/\.py$//')
 for t in $SUITES; do r=$($PY -m qeht.tests.test_$t 2>&1); echo "pure $t: pass=$(echo "$r"|grep -c '\[PASS\]') fail=$(echo "$r"|grep -c '\[FAIL\]')"; done
 QT_QPA_PLATFORM=offscreen $PY -m qeht.tests.qgis_smoke > smoke_3x.log 2>&1
 echo "smoke QGIS 3.x: pass=$(grep -c '\[PASS\]' smoke_3x.log) fail=$(grep -c '\[FAIL\]' smoke_3x.log) done=$(grep -c 'ALL QGIS SMOKE CHECKS PASSED' smoke_3x.log)  (a segfault AFTER the final line is a known Ubuntu-3.34 teardown issue)"
@@ -24,8 +25,8 @@ if [ -d /opt/trixie/usr/share/qgis/python ]; then
 else
   echo "smoke QGIS 4.x: skipped (no /opt/trixie; see tools/dev/build_trixie.sh)"
 fi
-# Bandit on the plugin code and its tests (the store scans what ships; keep tests clean too)
+# Bandit as CI runs it: everything except the tests
 if command -v bandit >/dev/null; then
-  b=$(bandit -q -r qeht -x qeht/tools,qeht/docs -f csv 2>/dev/null | tail -n +2 | grep -c .)
-  echo "bandit (shipped files, tests included): issues=$b"
+  b=$(bandit -q -r qeht -x qeht/tests -f csv 2>/dev/null | tail -n +2 | grep -c .)
+  echo "bandit (as in CI): issues=$b"
 fi

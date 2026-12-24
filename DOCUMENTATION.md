@@ -59,13 +59,13 @@ qeht/
                          xlsx_layout.py
 
   processing_provider/   the only QGIS-aware code
-    provider.py          registers the 26 algorithms
+    provider.py          registers the 27 algorithms
     base.py              shared base class and helpers (pour points, IDs)
     alg_*.py             one file per algorithm
 
   tests/                 test_*.py: 28 pure suites (768 checks at 1.3.0), runnable without QGIS
     fixtures/            golden_exchange.gpkg + .json (shared with HEAS)
-    qgis_smoke.py        every Processing tool run inside QGIS (86 checks)
+    qgis_smoke.py        every Processing tool run inside QGIS (92 checks)
     qgis_e2e.py          the pipeline on a synthetic road site (25 checks)
 ```
 
@@ -565,7 +565,7 @@ QEHT is validated at three levels.
 
 **QGIS 4.4 native tools (1.3).** On the 80 benchmark tiles, the native Wang & Liu fill and Flow direction agree with QEHT on sloping ground (stream F1 0.97–0.996) and part on flats (F1 0.79–0.96 by DEM); details in BENCHMARK.md.
 
-**QGIS level.** `tests/qgis_smoke.py` runs every Processing tool through `processing.run()` on the example DEM and checks outputs, `outlet_uid` consistency and the package (86 checks). `tests/qgis_e2e.py` runs the pipeline on a synthetic road site with known structure (25 checks). Both pass on QGIS 3.34, 3.44.15 and 4.2.3.
+**QGIS level.** `tests/qgis_smoke.py` runs every Processing tool through `processing.run()` on the example DEM and checks outputs, `outlet_uid` consistency and the package (92 checks). `tests/qgis_e2e.py` runs the pipeline on a synthetic road site with known structure (25 checks). GitHub Actions runs both on QGIS 3.44.16, 4.2.3 and 4.4.0 for every pull request.
 
 **Level 3 — reference hydrology toolset production output (Site A, steep).** 718×775 cells, EPSG:21037, 16 road-crossing pour points with reference catchments and longest flow paths. Catchment area median ratio 1.009 (15/16 within ±30%), longest-flow-path length median ratio 0.999 (15/16 within ±20%), best individual match 0.05%, zero flow-direction cycles. Cell-by-cell on an aligned grid, flow direction agrees with the reference toolset on 98.5%.
 

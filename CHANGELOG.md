@@ -6,6 +6,9 @@ development history of the numerical core and Processing tools.
 ## [Unreleased]
 ### Fixed
 - `CITATION.cff`: the schema version had been changed to 1.3.0 with the plugin version, which made the file invalid. It is 1.2.0 again.
+- `tools/dev/run_tests.sh` left out three of the 28 pure suites (`review`, `dem_inputs`, `dem_precision`) and did not scan `tools/` with Bandit. It now runs every `tests/test_*.py` and scans what CI scans.
+### Tests
+- Continuous integration runs the QGIS smoke test, the end-to-end test and the pure suites inside QGIS 3.44.16, 4.2.3 and 4.4.0, and validates `CITATION.cff`.
 ### Documentation
 - `LICENSE` holds the full text of the GNU General Public License version 2, so that GitHub and other services recognise it. The licence is unchanged: version 2 or any later version, as each release has stated.
 - Support notes in `.github/SUPPORT.md`; test counts brought up to date in CONTRIBUTING, DOCUMENTATION and `docs/FEATURES.md`.

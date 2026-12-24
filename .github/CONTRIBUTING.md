@@ -17,7 +17,7 @@ Please don't attach client or project data you are not free to share. A syntheti
 
 1. Open an issue first for anything beyond a small fix, so the approach can be agreed before you write it.
 2. Fork the repository and work on a branch (`fix/...`, `feat/...`, `docs/...`).
-3. Open a pull request against `main` that refers to the issue. CI runs the pure test suites and Bandit on every pull request, and both must pass.
+3. Open a pull request against `main` that refers to the issue. CI runs the pure test suites, the QGIS smoke and end-to-end tests (QGIS 3.44, 4.2 and 4.4), Bandit and a check of `CITATION.cff` on every pull request, and all must pass.
 
 ### Ground rules
 

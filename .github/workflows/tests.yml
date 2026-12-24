@@ -20,6 +20,46 @@ jobs:
       - name: Run suites
         run: bash qeht/tools/dev/ci_pure.sh
 
+  qgis:
+    name: QGIS smoke and end-to-end tests (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [3.44.16-trixie, 4.2.3-trixie, 4.4.0-trixie]
+    container: qgis/qgis:${{ matrix.image }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: /usr/share/qgis/python:/usr/share/qgis/python/plugins
+    steps:
+      - name: Install Git for checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git
+      - uses: actions/checkout@v4
+        with:
+          path: qeht
+      - name: Report QGIS version
+        run: python3 -c "from qgis.core import Qgis; print(Qgis.QGIS_VERSION)"
+      - name: Pure suites with this image's NumPy and GDAL
+        run: bash qeht/tools/dev/ci_pure.sh
+      - name: Run every tool through Processing, and the plugin shell
+        run: python3 -u -m qeht.tests.qgis_smoke
+      - name: Run the pipeline on the synthetic road site
+        run: python3 -u -m qeht.tests.qgis_e2e
+
+  citation:
+    name: CITATION.cff is valid
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cffconvert==2.0.0
+      - run: cffconvert --validate -i CITATION.cff
+
   bandit:
     name: Bandit security scan
     runs-on: ubuntu-24.04

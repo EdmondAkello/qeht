@@ -178,8 +178,8 @@ Details: [BENCHMARK.md](BENCHMARK.md), [DOCUMENTATION.md](DOCUMENTATION.md) (§6
       tests/                 pure suites + qgis_smoke.py, qgis_e2e.py      tools/dev/   test runners
 
 `PY=python3 bash tools/dev/ci_pure.sh` runs the 28 pure suites; `bash tools/dev/run_tests.sh` adds
-the QGIS smoke and end-to-end tests in Docker. GitHub Actions runs the pure suites and Bandit on
-every push and pull request.
+the QGIS smoke and end-to-end tests (needs QGIS). GitHub Actions runs the pure suites, both QGIS
+tests on QGIS 3.44, 4.2 and 4.4, Bandit and a check of `CITATION.cff` on every pull request.
 
 ## Citation
 
