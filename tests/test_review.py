@@ -162,6 +162,17 @@ def test_register(dep_rows):
     fills = [r for r in reg if r["category"] == "fill"]
     check("flagged depressions listed (2 of 3)", len(fills) == 2, str(len(fills)))
     check("status open, response empty", all(r["status"] == "open" and r["response"] == "" for r in reg))
+    far = os.path.join(tmp, "far.gpkg")
+    _package(far)
+    import sqlite3
+    con = sqlite3.connect(far)
+    con.execute("UPDATE crossings SET snap_dist_m = 24.0 WHERE outlet_uid = ?", (uids[0],))
+    con.execute("UPDATE crossings SET snap_dist_m = 26.0 WHERE outlet_uid = ?", (uids[1],))
+    con.commit()
+    con.close()
+    snaps = [r for r in build_register(far, {}) if r["category"] == "outlet"]
+    check("far snap: listed above 2.5 cells (cell size recorded as '10 x 10')",
+          [r["outlet_uid"] for r in snaps] == [uids[1]] and "2.6 cells" in snaps[0]["evidence"], str(snaps))
     n = register_counts(reg)
     check("counts add up", sum(n.values()) == len(reg), str(n))
     out = write_register_csv(reg, os.path.join(tmp, "reg.csv"))

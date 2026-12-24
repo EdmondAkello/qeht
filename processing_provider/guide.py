@@ -43,6 +43,7 @@ SECTIONS = {
     "reviewpackage": "register",
     "crossingsensitivity": "sensitivity",
     "reviewdepressions": "depressions",
+    "changereport": "changes",
     "userguide": "",
 }
 

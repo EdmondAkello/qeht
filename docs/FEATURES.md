@@ -94,6 +94,7 @@ core, and before trusting any output on a real project.
 | Export package to KMZ / XLSX | Google Earth file and a spreadsheet workbook (v0.23) |
 | Clip DEM to the road's contributing area | read only the window that drains to the road (v0.25) |
 | DEM uncertainty at crossings | Monte Carlo ranges of area, flow path, slope and Tc (v0.27) |
+| Change report (compare two runs) | — (crossings added, removed, moved or changed between two packages, and the settings that differ; Unreleased) |
 | Review fill depressions | — (one polygon per filled depression: depth, area, volume, deep fills at or near the road; 1.2) |
 | Review register and crossing sheets | — (every finding of a package in one table, one review page per crossing; 1.2) |
 | Crossing sensitivity table | — (area and flow path per crossing under the other flat method, snap radius and stream threshold; 1.2) |

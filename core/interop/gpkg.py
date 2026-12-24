@@ -362,3 +362,18 @@ def table_columns(path, table):
         return [(r[1], r[2]) for r in con.execute("PRAGMA table_info(" + _ident(table) + ")")]
     finally:
         con.close()
+
+
+def srs_of(path, table):
+    """(EPSG code or None, WKT definition) of a feature table's CRS."""
+    con = sqlite3.connect(path)
+    try:
+        row = con.execute(
+            "SELECT s.organization, s.organization_coordsys_id, s.definition FROM gpkg_contents c "
+            "JOIN gpkg_spatial_ref_sys s ON s.srs_id = c.srs_id WHERE c.table_name = ?",
+            (table,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        return None, ""
+    return (int(row[1]) if str(row[0]).upper() == "EPSG" and row[1] else None), row[2] or ""

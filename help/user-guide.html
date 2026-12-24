@@ -209,6 +209,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <a href="#register"><span>31</span>Review register and crossing sheets</a>
   <a href="#sensitivity"><span>32</span>Crossing sensitivity table</a>
   <a href="#depressions"><span>33</span>Review fill depressions</a>
+  <a href="#changes"><span>33a</span>Change report: comparing two runs</a>
   <div class="part-title">Part H — Technical reference</div>
   <a href="#methods"><span>34</span>Methods and equations</a>
   <a href="#validation"><span>35</span>Validation</a>
@@ -251,7 +252,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
     <tr><td>Soils and erosion</td><td>Soil, rainfall and runoff parameters for catchments · Erosion indices and RUSLE soil loss · Sample erosion along alignment</td></tr>
     <tr><td>Interoperability</td><td>Build design hydrology package · Renumber and relink exchange package</td></tr>
     <tr><td>Workflow</td><td>Run hydrology pipeline (one click) · Run report from a design hydrology package · Export package to KMZ / XLSX</td></tr>
-    <tr><td>Review</td><td>Review register and crossing sheets · Crossing sensitivity table · Review fill depressions</td></tr>
+    <tr><td>Review</td><td>Review register and crossing sheets · Crossing sensitivity table · Review fill depressions · Change report (compare two runs)</td></tr>
     <tr><td>Help</td><td>User guide (open)</td></tr>
   </tbody>
 </table>
@@ -827,6 +828,20 @@ processing.run("qeht:hydrologypipeline", {
 <p>Filling removes every closed depression, real or not. <b>Review fill depressions</b> (and the pipeline) writes one polygon per filled depression, joining 8-connected cells raised by more than 1 cm, with its cells, area, maximum and mean depth, volume and deepest point. Depressions shallower than the listing depth (0.5 m) are left out.</p>
 <p>Given a road, each depression also gets its distance from the centreline, the chainage and nearest crossing at its deepest point, and two flags: <code>deep_at_road</code> for a fill at least 1 m deep within the road's half-width (15 m), and <code>deep_near_road</code> for one within 100 m. A deep fill against the road is usually an embankment that the DEM treats as a dam: burn the crossings (section 15), or, where there is no crossing near it, check whether one is missing. The pipeline measures depressions on the burned DEM when burning is on.</p>
 
+<h2 id="changes"><span class="sec">33a</span>Change report: comparing two runs</h2>
+<p>A new DEM, another setting or a revised alignment gives a new package. <b>Change report (compare two runs)</b> says what that did to the crossings. Give the old and the new package; both must be in the same CRS.</p>
+<p>Crossings are matched by where they are, not by ID: sequential IDs shift as soon as one crossing is added. The distance is measured along the road, so the two legs of a hairpin are kept apart, or in a straight line when there is no road. Matching is one to one, closest first, within the <b>matching distance</b> (100 m by default). When another crossing was also within that distance the match is marked <b>ambiguous</b> and the others are named; check those on the plan.</p>
+<table>
+  <thead><tr><th style="width:20%">Result</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>added / removed</td><td>No crossing of the other run within the matching distance</td></tr>
+    <tr><td>moved</td><td>The outlet is more than one cell away (the larger cell of the two runs)</td></tr>
+    <tr><td>changed</td><td>Not moved, but the area, longest flow path, 10–85 slope, Kirpich Tc or curve number differs by more than the given percentage (25 % by default)</td></tr>
+    <tr><td>unchanged</td><td>Everything else</td></tr>
+  </tbody>
+</table>
+<p>An area ratio of 1.6 or more either way is marked <b>size could change</b>. It is a screening on area alone, not a design check. The report also lists every recorded setting that differs, whether both runs used the same DEM file and how far apart the two roads are, so that a change can be traced to its cause. Change one thing at a time when you want to know which one mattered. The output is an HTML report, a CSV table and a point layer with the same columns.</p>
+
 <!-- ============================== PART H ============================== -->
 <h1 class="part"><span class="num">Part H</span>Technical reference</h1>
 <p class="part-intro">The methods in brief, the validation record, the limits, and what to check before the numbers go into a design. <code>DOCUMENTATION.md</code> in the repository gives every method in full.</p>
@@ -1009,6 +1024,9 @@ processing.run("qeht:hydrologypipeline", {
 <p class="small">Proposed crossings (from the coverage check): set status to &#x27;existing&#x27; (or &#x27;adopted&#x27;) to adopt one - it then gets the package prefix - delete it to drop it, or leave it &#x27;proposed&#x27; to keep it numbered with the proposed prefix (P001...).</p>
 <table class="params"><thead><tr><th style="width:24%">Name</th><th>Label</th><th style="width:16%">Default</th></tr></thead><tbody><tr><td>PACKAGE</td><td>Edited exchange package</td><td>—</td></tr><tr><td>FDR</td><td>Flow direction (D8-coded)</td><td>—</td></tr><tr><td>FAC</td><td>Flow accumulation</td><td>—</td></tr><tr><td>RAW_DEM</td><td>Raw DEM (for reported elevations and slopes)</td><td>—</td></tr><tr><td>ORDER</td><td>Stream order raster (optional)</td><td>—</td></tr><tr><td>ROAD</td><td>Road alignment (optional; chainage of moved/added points)</td><td>—</td></tr><tr><td>START</td><td>Start chainage (m)</td><td>0.0</td></tr><tr><td>REVERSE</td><td>Reverse chainage direction</td><td>False</td></tr><tr><td>PREFIX</td><td>ID prefix (blank = keep the package&#x27;s prefix)</td><td>—</td></tr><tr><td>PROPOSED_PREFIX</td><td>Prefix for crossings still proposed</td><td>P</td></tr><tr><td>SNAP</td><td>Snap radius for moved/added points (cells)</td><td>5</td></tr><tr><td>SNAP_THRESHOLD</td><td>Snap-to-stream threshold (cells)</td><td>200.0</td></tr><tr><td>LOCAL</td><td>Non-overlapping (local) catchments</td><td>False</td></tr><tr><td>OUTPUT</td><td>Relinked exchange package</td><td>output</td></tr></tbody></table>
 <h2>Review</h2>
+<h3 class="alg">Change report (compare two runs) <span class="small">· <code>qeht:changereport</code></span></h3>
+<p class="small">Compares two design hydrology packages of the same road or site: another DEM, another setting, a revised alignment.</p>
+<table class="params"><thead><tr><th style="width:24%">Name</th><th>Label</th><th style="width:16%">Default</th></tr></thead><tbody><tr><td>OLD</td><td>Old package</td><td>—</td></tr><tr><td>NEW</td><td>New package</td><td>—</td></tr><tr><td>TOLERANCE</td><td>Matching distance (m)</td><td>100.0</td></tr><tr><td>CHANGE_PCT</td><td>A value has changed when it differs by more than (%)</td><td>25.0</td></tr><tr><td>REPORT</td><td>Change report</td><td>output</td></tr><tr><td>TABLE</td><td>Change table</td><td>output</td></tr><tr><td>OUTPUT</td><td>Crossing changes</td><td>output</td></tr></tbody></table>
 <h3 class="alg">Crossing sensitivity table <span class="small">· <code>qeht:crossingsensitivity</code></span></h3>
 <p class="small">How much each crossing&#x27;s catchment area and longest flow path move when one setting changes.</p>
 <table class="params"><thead><tr><th style="width:24%">Name</th><th>Label</th><th style="width:16%">Default</th></tr></thead><tbody><tr><td>PACKAGE</td><td>Design hydrology package</td><td>—</td></tr><tr><td>FILLED</td><td>Filled DEM of the run</td><td>—</td></tr><tr><td>FDR</td><td>Flow direction of the run (optional)</td><td>—</td></tr><tr><td>OUTPUT</td><td>Sensitivity table</td><td>output</td></tr><tr><td>SUMMARY_CSV</td><td>Sensitivity summary</td><td>output</td></tr></tbody></table>
