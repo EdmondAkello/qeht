@@ -59,7 +59,7 @@ qeht/
                          xlsx_layout.py
 
   processing_provider/   the only QGIS-aware code
-    provider.py          registers the 27 algorithms
+    provider.py          registers the 28 algorithms
     base.py              shared base class and helpers (pour points, IDs)
     alg_*.py             one file per algorithm
 
@@ -75,7 +75,7 @@ The dependency direction is strict and one-way: `processing_provider` imports `c
 
 ## 3. Processing algorithms
 
-QEHT registers 27 algorithms under the "Engineering Hydrology" provider. The plugin also adds a *Plugins › QEHT Engineering Hydrology* menu and a QEHT button on the Plugins toolbar; both list the main tools and the user guide.
+QEHT registers 28 algorithms under the "Engineering Hydrology" provider. The plugin also adds a *Plugins › QEHT Engineering Hydrology* menu and a QEHT button on the Plugins toolbar; both list the main tools and the user guide.
 
 | Algorithm | Commercial reference analogue |
 |---|---|
@@ -105,6 +105,7 @@ QEHT registers 27 algorithms under the "Engineering Hydrology" provider. The plu
 | Review fill depressions | none — depression table and road flags (Section 4.33) |
 | Review register and crossing sheets | none — consolidated findings and per-crossing pages (Section 4.33) |
 | Crossing sensitivity table | none — one-at-a-time sensitivity of area and flow path (Section 4.33) |
+| Change report (compare two runs) | none — crossings and settings of two packages compared (Section 4.34) |
 | User guide (open) | none — opens the user guide installed with the plugin (Section 3.1) |
 
 ### 3.1 Help and the bundled user guide (1.3)
@@ -535,6 +536,26 @@ Pipeline warnings already covered per crossing are not repeated. Rows are sorted
 **Reuse of routings (1.3).** The pipeline passes the run's own flow direction to the flat-method check, and the other method's routing from the check to the sensitivity table, so each flat method is routed once per run instead of up to three times. The results are unchanged.
 
 **Sheets.** There is one HTML section per crossing, with a page break after each. The plan is framed on the crossing's catchment, flow path and outlet (at least 200 m wide, plus a margin) and clipped to the frame. A sensitivity table is shown when one is passed in. The Barnes and toward-lower areas on the sheet are the largest within one cell of the outlet (a 3×3 window, §4.1), so they can differ slightly from the catchment area; the sheet says so.
+
+### 4.34 Change report: two packages compared (Unreleased)
+
+`core/review/changes.py` reads two packages and recalculates nothing. Both must be in the same CRS; otherwise the tool stops.
+
+**Position.** A crossing's position is the point on its own package's road at `chainage_m`. Without a road or a chainage it is the input point.
+
+**Distance.** When both positions lie within the matching distance of the road (the new package's, or the old one's when the new one has none), the distance between them is the larger of the straight distance and the difference in chainage on that road. Two crossings on the two legs of a hairpin are therefore not matched. In every other case it is the straight distance.
+
+**Matching.** All pairs within the matching distance (100 m by default) are sorted by distance and accepted one to one, closest first. Equal distances are settled by position and ID, so the order of the crossings in the files has no effect. A pair is `ambiguous` when either crossing had another one within the matching distance, and `other_uids` names them. IDs are never used for matching, because sequential IDs shift as soon as a crossing is added.
+
+**Classes.** For a matched pair, in this order:
+
+- **moved:** the outlets are more than one cell apart in x or y (the larger cell size of the two runs);
+- **changed:** not moved, and the area, longest flow path, 10–85 slope, Kirpich Tc or AMC II curve number differs by more than the given percentage of the old value (25 % by default, the cut the review register uses for the sensitivity variants);
+- **unchanged:** everything else.
+
+`size_change` = 1 when A_new / A_old ≥ 1.6 or ≤ 1/1.6. It is a screening label on area alone. The matching distance, the percentage and the ratio are review settings, not design criteria.
+
+**Context.** The report lists every metadata key that differs, with the JSON settings compared entry by entry, whether the DEM checksums agree (unknown when one run did not record it), and the largest distance of a vertex of one road from the other road. A catchment cut off by the DEM edge in either run is noted, because its area is a lower bound.
 
 ## 5. Data handling and interoperability
 

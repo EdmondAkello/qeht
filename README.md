@@ -68,9 +68,9 @@ install.
 
 | Place | What is there |
 |---|---|
-| **Plugins › QEHT Engineering Hydrology** | Run hydrology pipeline, Prepare DEM, Road crossing candidates, Build design hydrology package, Review register and crossing sheets, Crossing sensitivity table, DEM uncertainty at crossings, Run report, Export package to KMZ / XLSX, **User Guide** |
+| **Plugins › QEHT Engineering Hydrology** | Run hydrology pipeline, Prepare DEM, Road crossing candidates, Build design hydrology package, Review register and crossing sheets, Crossing sensitivity table, Change report, DEM uncertainty at crossings, Run report, Export package to KMZ / XLSX, **User Guide** |
 | **Plugins toolbar** | The **QEHT** button: a click opens the drop-down of the main tools and the User Guide |
-| **Processing Toolbox › QEHT** | All 27 tools (batch mode, Graphical Modeler, `processing.run()`), and *Help › User guide (open)* |
+| **Processing Toolbox › QEHT** | All 28 tools (batch mode, Graphical Modeler, `processing.run()`), and *Help › User guide (open)* |
 | **Help** button in each dialog | That tool's section of the user guide (installed with the plugin, works offline) |
 
 ## Quick start
@@ -107,6 +107,7 @@ install.
 | **DEM uncertainty at crossings** | Monte Carlo P10–P90 of area, flow path, slope and Tc |
 | **Review register and crossing sheets** | Every finding in one table, one review page per crossing |
 | **Crossing sensitivity table** | Area and flow path under the other flat method, snap radius and threshold |
+| **Change report (compare two runs)** | Crossings added, removed, moved or changed between two packages, and which settings differ |
 | Review fill depressions | Every filled depression with depth, area, volume and distance to the road |
 | Run report · Export package to KMZ / XLSX | Report, Google Earth file and workbook from any package |
 

@@ -209,6 +209,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
   <a href="#register"><span>31</span>Review register and crossing sheets</a>
   <a href="#sensitivity"><span>32</span>Crossing sensitivity table</a>
   <a href="#depressions"><span>33</span>Review fill depressions</a>
+  <a href="#changes"><span>33a</span>Change report: comparing two runs</a>
   <div class="part-title">Part H — Technical reference</div>
   <a href="#methods"><span>34</span>Methods and equations</a>
   <a href="#validation"><span>35</span>Validation</a>
@@ -251,7 +252,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
     <tr><td>Soils and erosion</td><td>Soil, rainfall and runoff parameters for catchments · Erosion indices and RUSLE soil loss · Sample erosion along alignment</td></tr>
     <tr><td>Interoperability</td><td>Build design hydrology package · Renumber and relink exchange package</td></tr>
     <tr><td>Workflow</td><td>Run hydrology pipeline (one click) · Run report from a design hydrology package · Export package to KMZ / XLSX</td></tr>
-    <tr><td>Review</td><td>Review register and crossing sheets · Crossing sensitivity table · Review fill depressions</td></tr>
+    <tr><td>Review</td><td>Review register and crossing sheets · Crossing sensitivity table · Review fill depressions · Change report (compare two runs)</td></tr>
     <tr><td>Help</td><td>User guide (open)</td></tr>
   </tbody>
 </table>
@@ -829,6 +830,20 @@ processing.run("qeht:hydrologypipeline", {
 <h2 id="depressions"><span class="sec">33</span>Review fill depressions</h2>
 <p>Filling removes every closed depression, real or not. <b>Review fill depressions</b> (and the pipeline) writes one polygon per filled depression, joining 8-connected cells raised by more than 1 cm, with its cells, area, maximum and mean depth, volume and deepest point. Depressions shallower than the listing depth (0.5 m) are left out.</p>
 <p>Given a road, each depression also gets its distance from the centreline, the chainage and nearest crossing at its deepest point, and two flags: <code>deep_at_road</code> for a fill at least 1 m deep within the road's half-width (15 m), and <code>deep_near_road</code> for one within 100 m. A deep fill against the road is usually an embankment that the DEM treats as a dam: burn the crossings (section 15), or, where there is no crossing near it, check whether one is missing. The pipeline measures depressions on the burned DEM when burning is on.</p>
+
+<h2 id="changes"><span class="sec">33a</span>Change report: comparing two runs</h2>
+<p>A new DEM, another setting or a revised alignment gives a new package. <b>Change report (compare two runs)</b> says what that did to the crossings. Give the old and the new package; both must be in the same CRS.</p>
+<p>Crossings are matched by where they are, not by ID: sequential IDs shift as soon as one crossing is added. The distance is measured along the road, so the two legs of a hairpin are kept apart, or in a straight line when there is no road. Matching is one to one, closest first, within the <b>matching distance</b> (100 m by default). When another crossing was also within that distance the match is marked <b>ambiguous</b> and the others are named; check those on the plan.</p>
+<table>
+  <thead><tr><th style="width:20%">Result</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>added / removed</td><td>No crossing of the other run within the matching distance</td></tr>
+    <tr><td>moved</td><td>The outlet is more than one cell away (the larger cell of the two runs)</td></tr>
+    <tr><td>changed</td><td>Not moved, but the area, longest flow path, 10–85 slope, Kirpich Tc or curve number differs by more than the given percentage (25 % by default)</td></tr>
+    <tr><td>unchanged</td><td>Everything else</td></tr>
+  </tbody>
+</table>
+<p>An area ratio of 1.6 or more either way is marked <b>size could change</b>. It is a screening on area alone, not a design check. The report also lists every recorded setting that differs, whether both runs used the same DEM file and how far apart the two roads are, so that a change can be traced to its cause. Change one thing at a time when you want to know which one mattered. The output is an HTML report, a CSV table and a point layer with the same columns.</p>
 
 <!-- ============================== PART H ============================== -->
 <h1 class="part"><span class="num">Part H</span>Technical reference</h1>

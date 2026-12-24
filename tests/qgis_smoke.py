@@ -63,11 +63,11 @@ def main(in_qgis=False):
         reg.addProvider(QehtProvider())
     algs = sorted(a.id() for a in reg.providerById("qeht").algorithms())
     print("QEHT algorithms:", ", ".join(algs))
-    check("provider loads with 27 algorithms incl. exchange, crossings, burn, relink, soils, "
+    check("provider loads with 28 algorithms incl. exchange, crossings, burn, relink, soils, "
           "erosion, alignment profile, pipeline, run report, prepare DEM, review tools, user guide",
-          len(algs) == 27 and all(a in algs for a in ("qeht:alignmentprofile", "qeht:drainagecoverage",
+          len(algs) == 28 and all(a in algs for a in ("qeht:alignmentprofile", "qeht:drainagecoverage",
               "qeht:userguide",
-              "qeht:reviewdepressions", "qeht:reviewpackage", "qeht:crossingsensitivity",
+              "qeht:reviewdepressions", "qeht:reviewpackage", "qeht:crossingsensitivity", "qeht:changereport",
               "qeht:preparedem", "qeht:exportpackage", "qeht:autoclip", "qeht:demuncertainty",
               "qeht:hydrologypipeline", "qeht:runreport",
               "qeht:buildheasexchange", "qeht:crossingcandidates", "qeht:burncrossings",
@@ -968,6 +968,35 @@ def main(in_qgis=False):
           == [(r["outlet_uid"], r["factor"], r["area_km2"]) for r in sen3]
           and "Sensitivity" in wbx and os.path.exists(rs["SUMMARY_CSV"]),
           f"{len(sen3)} rows, {len(base3)} measured bases")
+    from qgis.core import QgsVectorLayer as _QVLc
+    # the pipeline's package against an earlier package of this run, and against itself
+    cmp0 = processing.run("qeht:changereport", {"OLD": pkg3, "NEW": pkg3, "REPORT": out("ch0.html"),
+                                                "TABLE": out("ch0.csv"), "OUTPUT": out("ch0.gpkg")})
+    lay0 = _QVLc(cmp0["OUTPUT"], "ch", "ogr")
+    check("change report: a package against itself has no change; layer in the package CRS",
+          cmp0["UNCHANGED"] == len(cr3) == lay0.featureCount()
+          and cmp0["ADDED"] + cmp0["REMOVED"] + cmp0["MOVED"] + cmp0["CHANGED"] == 0
+          and lay0.crs().isValid() and lay0.crs() == _QVLc(pkg3 + "|layername=crossings", "c", "ogr").crs()
+          and os.path.getsize(cmp0["REPORT"]) > 3000, str({k: cmp0[k] for k in ("UNCHANGED", "AMBIGUOUS")}))
+    import shutil as _sh
+    import sqlite3 as _sq
+    edited = out("edited.gpkg")
+    _sh.copy(pkg3, edited)
+    gone = sorted(c["outlet_uid"] for c in cr3)[0]
+    con = _sq.connect(edited)
+    for t in ("crossings", "catchments", "flowpaths"):
+        con.execute(f"DELETE FROM {t} WHERE outlet_uid = ?", (gone,))
+    con.execute("UPDATE catchments SET area_km2 = area_km2 * 2")
+    con.commit()
+    con.close()
+    cmp1 = processing.run("qeht:changereport", {"OLD": pkg3, "NEW": edited, "REPORT": out("ch1.html"), "TABLE": out("ch1.csv")})
+    with open(cmp1["TABLE"], encoding="utf-8-sig") as fh:
+        ch1 = list(_csv3.DictReader(fh))
+    check("change report: one crossing deleted, the others twice the area",
+          cmp1["REMOVED"] == 1 and cmp1["CHANGED"] == len(cr3) - 1 and "OUTPUT" not in cmp1
+          and [r["uid_old"] for r in ch1 if r["change"] == "removed"] == [gone]
+          and all(r["size_change"] == "1" and float(r["area_km2_ratio"]) == 2.0 for r in ch1 if r["change"] == "changed"),
+          str({k: cmp1[k] for k in ("REMOVED", "CHANGED")}))
     rd = processing.run("qeht:reviewdepressions", {
         "DEM": dem, "ROAD": out("road.gpkg"), "START": 1000.0,
         "CROSSINGS": os.path.join(pf3, "layers", "crossings.gpkg"), "MIN_DEPTH": 0.0,

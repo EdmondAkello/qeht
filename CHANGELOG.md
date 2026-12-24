@@ -19,6 +19,10 @@ development history of the numerical core and Processing tools.
 ### Documentation
 - `LICENSE` holds the full text of the GNU General Public License version 2, so that GitHub and other services recognise it. The licence is unchanged: version 2 or any later version, as each release has stated.
 - Support notes in `.github/SUPPORT.md`; test counts brought up to date in CONTRIBUTING, DOCUMENTATION and `docs/FEATURES.md`.
+### New tool
+- **Change report (compare two runs)** (`qeht:changereport`): compares two design hydrology packages, for example from two DEMs or two alignments. Crossings are matched by location along the road, one to one, never by ID, and reported as added, removed, moved, changed or unchanged with the old and new area, flow path, slope, Tc and curve number. Ambiguous matches are marked and name the other candidates. The report also lists every setting that differs, whether the DEM file is the same and how far apart the two roads are. HTML report, CSV and point layer. Packages in different CRS are refused.
+### Fixed in the review register
+- "Outlet snapped far from the input point" was never reported: the cell size is recorded as "30 x 30" and was read as missing. The rule (more than 2.5 cells) now works, so a register can show new low-severity findings.
 
 ## [1.3.0] — 2026-12-09
 ### Added

@@ -31,6 +31,7 @@ No QGIS imports, no GDAL.
 
 import csv
 import math
+import re
 
 from ..interop import gpkg
 from .sensitivity import SIZE_RATIO, channel_note
@@ -58,6 +59,13 @@ def _num(v):
     except (TypeError, ValueError):
         return None
     return f if math.isfinite(f) else None
+
+
+def cell_size(md):
+    """Cell size in metres from the run metadata, written as "30 x 30" (the
+    larger side; 0.0 when it is not recorded)."""
+    numbers = re.findall(r"\d+(?:\.\d+)?", str(md.get("cell_size_m") or ""))
+    return max((float(n) for n in numbers), default=0.0)
 
 
 def _f(v, nd=1):
@@ -90,7 +98,7 @@ def build_register(package_path, extra=None, depressions=None, near_m=100.0, ver
         if "flowpaths" in tables else {}
     flat = extra.get("flat_check") or {}
     sens = extra.get("sensitivity") or {}
-    cell = _num(md.get("cell_size_m")) or 0.0
+    cell = cell_size(md)
     out = []
 
     def add(sev, cat, uid, ch, finding, evidence, check):
