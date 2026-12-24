@@ -13,6 +13,9 @@ Missing crossings (A2)
     `search_m` is UNCOVERED; the design hydrology package delineates and
     characterises it in the same run as a PROPOSED crossing (outlet_uid
     prefix P), so the designer can adopt it without another QEHT run.
+    A stream point is also covered when an existing crossing's outlet is on
+    the same drainage line (`cover_by_outlets`): a snapped outlet can lie
+    farther than `search_m` along the road and still take the same water.
 
 Sag points (A3)
     Local minima of the ground profile after a moving-average smoothing over
@@ -108,6 +111,89 @@ def missing_crossings(profile, existing, min_area_km2=0.0, merge_m=30.0, search_
                     "covered": d is not None and d <= float(search_m),
                     "strahler": best.get("strahler")})
     return out
+
+
+def cover_by_outlets(missing, outlets, direction, valid, accumulation, geotransform,
+                     stream_mask, min_area_km2, search_m=50.0, snap_cells=2):
+    """Mark uncovered stream points whose water an existing crossing already takes.
+
+    The chainage test alone misses a crossing whose snapped outlet is on the
+    stream but projects farther than `search_m` along the road. Each uncovered
+    point is snapped as the package snaps it, and is covered when an existing
+    outlet is on the same cell, or within `search_m` along the flow path up- or
+    downstream with no other stream joining between them. Where a side inflow of
+    at least `min_area_km2` joins in between, the point stays uncovered.
+
+    missing : dicts from missing_crossings (changed in place: covered,
+        nearest_uid, nearest_m and covered_by; every uncovered one gets _cell)
+    outlets : [(uid, chainage_m, x, y)] of the existing crossings
+    Returns the number of points newly covered.
+    """
+    from ..grid import DROW, DCOL, neighbour_distances
+    from ..watershed.delineate import snap_pour_point
+    gt = tuple(geotransform)
+    rows, cols = direction.shape
+    dist = neighbour_distances(abs(gt[1]), abs(gt[5]))
+    cell_km2 = abs(gt[1] * gt[5]) / 1e6
+
+    def cell(x, y):
+        r = int(math.floor((y - gt[3]) / gt[5]))
+        c = int(math.floor((x - gt[0]) / gt[1]))
+        return (r, c) if 0 <= r < rows and 0 <= c < cols else None
+
+    def side_inflow(r, c, came):
+        """Largest area (km2) flowing into (r, c) from a neighbour other than `came`."""
+        best = 0.0
+        for k in range(8):
+            rr, cc = r - int(DROW[k]), c - int(DCOL[k])
+            if (rr, cc) != came and 0 <= rr < rows and 0 <= cc < cols and valid[rr, cc] \
+                    and direction[rr, cc] == k:
+                best = max(best, float(accumulation[rr, cc]) * cell_km2)
+        return best
+
+    def downstream(rc):
+        """{cell: distance} along the flow path from rc, up to search_m or the
+        first cell that another stream joins."""
+        path, d, (r, c) = {rc: 0.0}, 0.0, rc
+        while valid[r, c] and direction[r, c] >= 0:
+            k = int(direction[r, c])
+            d += float(dist[k])
+            came = (r, c)
+            r, c = r + int(DROW[k]), c + int(DCOL[k])
+            if d > float(search_m) or not (0 <= r < rows and 0 <= c < cols) or (r, c) in path \
+                    or side_inflow(r, c, came) >= float(min_area_km2):
+                break
+            path[(r, c)] = d
+        return path
+
+    placed = []
+    for uid, ch, x, y in outlets:
+        rc = cell(x, y)
+        if rc is not None:
+            placed.append((uid, ch, rc, downstream(rc)))
+    n = 0
+    for m in missing:
+        if m["covered"]:
+            continue
+        rc = cell(m["x"], m["y"])
+        if rc is None:
+            continue
+        r, c, _, _ = snap_pour_point(rc[0], rc[1], accumulation, valid,
+                                     search_radius_cells=snap_cells, stream_mask=stream_mask)
+        rc = m["_cell"] = (int(r), int(c))
+        path = downstream(rc)
+        best = None
+        for uid, ch, oc, opath in placed:
+            d = path.get(oc, opath.get(rc))
+            if d is None:
+                continue
+            if best is None or d < best[0]:
+                best = (d, uid, ch)
+        if best is not None:
+            m.update(covered=True, covered_by=best[1], nearest_uid=best[1],
+                     nearest_m=None if best[2] is None else abs(float(best[2]) - m["chainage_m"]))
+            n += 1
+    return n
 
 
 def smooth(values, chainage, window_m):
@@ -359,6 +445,11 @@ def run_coverage(direction, valid, accumulation, elevation, filled, geotransform
     # A2 missing crossings
     covered = existing + list(cluster_chainages or [])
     miss = missing_crossings(profile, covered, min_area_km2, merge_m, search_m)
+    from ..watershed.delineate import extract_streams
+    smask = extract_streams(accumulation, valid, threshold_cells=float(stream_threshold_cells))
+    cover_by_outlets(miss, [(a["outlet_uid"], a.get("chainage_m"), a["outlet_x"], a["outlet_y"])
+                            for _, a in crossings],
+                     direction, valid, accumulation, gt, smask, min_area_km2, search_m)
     uncovered = [m for m in miss if not m["covered"]]
     for _, a in crossings:
         ar = a.get("acc_at_outlet_km2")
@@ -387,12 +478,15 @@ def run_coverage(direction, valid, accumulation, elevation, filled, geotransform
     # proposed crossings: uncovered streams (normal routing) ...
     bk = dict(build_kwargs or {})
     bk.pop("id_prefix", None); bk.pop("id_order", None); bk.pop("id_scheme", None)
-    from ..watershed.delineate import extract_streams
-    smask = extract_streams(accumulation, valid, threshold_cells=float(stream_threshold_cells))
     out_cr, out_ca, out_fp = [], [], []
     taken = {u for u, _ in existing}
-    outlets = []
+    outlets, by_cell = [], {}
     for k, m in enumerate(uncovered):
+        # two stream points that snap to one cell are one crossing
+        first = by_cell.setdefault(m.get("_cell", k), m)
+        if first is not m:
+            m["_same_as"] = first["chainage_m"]
+            continue
         outlets.append({"x": m["x"], "y": m["y"], "fid": -(k + 1), "source_id": None,
                         "chainage": m["chainage_m"], "_reason": "uncovered_stream",
                         "_nearest": (m["nearest_uid"], m["nearest_m"])})
@@ -472,6 +566,8 @@ def run_coverage(direction, valid, accumulation, elevation, filled, geotransform
         o["_uid"] = uid
         if o["_reason"] == "sag_point":
             o["_sag"]["uid"] = uid
+    for tmp, uid in rename.items():
+        issues = [msg.replace(tmp, uid) for msg in issues]
     for lst in (out_cr, out_ca, out_fp):
         for _, a in lst:
             u = rename[a["outlet_uid"]]
@@ -482,7 +578,8 @@ def run_coverage(direction, valid, accumulation, elevation, filled, geotransform
     for lst in (out_cr, out_ca, out_fp):
         lst.sort(key=lambda t: t[1]["outlet_uid"])
     for m in miss:
-        uid = next((o.get("_uid") for o in outlets if o["chainage"] == m["chainage_m"]), None)
+        at = m.get("_same_as", m["chainage_m"])
+        uid = next((o.get("_uid") for o in outlets if o["chainage"] == at), None)
         if m["covered"]:
             continue
         coverage.append(((m["x"], m["y"]), {
@@ -514,4 +611,6 @@ def run_coverage(direction, valid, accumulation, elevation, filled, geotransform
     coverage.sort(key=lambda t: (t[1]["chainage_m"] is None, t[1]["chainage_m"] or 0))
     return {"crossings": out_cr, "catchments": out_ca, "flowpaths": out_fp,
             "coverage": coverage, "sags": sags, "flats": flats, "issues": issues,
+            "covered_by_outlet": [(m["chainage_m"], m["covered_by"]) for m in miss
+                                  if m.get("covered_by")],
             "n_missing": len(uncovered)}

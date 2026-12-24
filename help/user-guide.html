@@ -302,7 +302,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <p>When the audit reports undeclared NoData, give the value in <b>Treat this DEM value as NoData</b> (pipeline) or <b>Treat this value as NoData</b> (Fill depressions). When it reports repeated rows or columns in the <i>input</i>, the damage happened before QEHT: get the native product and prepare it again. A FABDEM export from Earth Engine at a scale slightly finer than its native 1″ grid (for example 0.000269°) repeats about one row and column in 33; export in the native projection and scale.</p>
 
 <h3>The road centreline</h3>
-<p>A line layer, in any CRS (it is transformed to the DEM's). Chainage runs along the parts in layer order and the digitising direction from the <b>Start chainage</b>; tick <b>Reverse chainage direction</b> to run it the other way. A rough digitised centreline is enough before the geometric design exists: crossings, chainages and the ground profile are then provisional and are re-run on the design alignment later.</p>
+<p>A line layer, in any CRS (it is transformed to the DEM's). Chainage runs from the <b>Start chainage</b> in the digitising direction. A road stored as several pieces is joined where the ends of two pieces meet (within 1 m), whatever their order in the layer; pieces that do not touch are taken in layer order and the gaps are not counted. QEHT warns when it moved or reversed pieces and when gaps remain; tick <b>Reverse chainage direction</b> to run it the other way. A rough digitised centreline is enough before the geometric design exists: crossings, chainages and the ground profile are then provisional and are re-run on the design alignment later.</p>
 
 <h3>Optional inputs</h3>
 <table>
@@ -551,7 +551,7 @@ h3.alg { margin-top: 7mm; border-top: 1px solid var(--line); padding-top: 2mm; }
 <table>
   <thead><tr><th style="width:20%">Finding</th><th>Rule</th><th style="width:28%">What QEHT does</th></tr></thead>
   <tbody>
-    <tr><td>Missing crossing</td><td>A stream of at least the stream-threshold area crosses the centreline with no crossing (or crossing of the same cluster) within 50 m of chainage.</td><td>Proposes a crossing on the stream (P001 …), delineated and characterised like the existing ones.</td></tr>
+    <tr><td>Missing crossing</td><td>A stream of at least the stream-threshold area crosses the centreline with no crossing (or crossing of the same cluster) within 50 m of chainage, and no crossing outlet on the same stream within 50 m along the flow path.</td><td>Proposes a crossing on the stream (P001 …), delineated and characterised like the existing ones.</td></tr>
     <tr><td>Sag point</td><td>A low point of the profile (smoothed over 30 m) at least 0.3 m deep, with no stream or crossing within 50 m. The water ponding against the embankment is measured by routing with the centreline as a wall.</td><td>Proposes a crossing (equaliser or relief culvert) where the ponding area is at least 0.05 km².</td></tr>
     <tr><td>Flat stretch</td><td>At least 300 m flatter than 0.5 % along the road and across it over 100 m.</td><td>Lists it. Relief culverts for sheet flow may be needed; QEHT does not place or size them.</td></tr>
     <tr><td>Mapped river, no crossing</td><td>With mapped waterways (section 19): a mapped river crosses the road with no crossing within 50 m.</td><td>Lists it; the designer decides.</td></tr>

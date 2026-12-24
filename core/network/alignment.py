@@ -6,13 +6,112 @@
 Chainage = start chainage + planimetric distance along the alignment.
 Multi-part alignments are chained in the order given; the gap between the
 end of one part and the start of the next is NOT counted, so chainage runs
-continuously along the carriageway parts. Offsets are signed: positive to
+continuously along the carriageway parts. `order_parts` puts parts that touch
+end to end into road order first (the tools call it on every road layer).
+Offsets are signed: positive to
 the LEFT of the direction of increasing chainage.
 
 No QGIS imports, no GDAL.
 """
 
 import numpy as np
+
+
+def _end_nodes(ends, tol):
+    """Node number of each end point; ends within `tol` of each other share a node."""
+    parent = list(range(len(ends)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    size = max(float(tol), 1e-9)
+    buckets = {}
+    for i, (x, y) in enumerate(ends):
+        bx, by = int(np.floor(x / size)), int(np.floor(y / size))
+        for gx in (bx - 1, bx, bx + 1):
+            for gy in (by - 1, by, by + 1):
+                for j in buckets.get((gx, gy), ()):
+                    if np.hypot(x - ends[j][0], y - ends[j][1]) <= tol:
+                        parent[find(i)] = find(j)
+        buckets.setdefault((bx, by), []).append(i)
+    return [find(i) for i in range(len(ends))]
+
+
+def order_parts(parts, tol=1.0):
+    """Put the parts of a road that touch end to end into road order.
+
+    Line layers often store a road as pieces in arbitrary order, some digitised
+    backwards. Two parts are joined where exactly two part ends meet within
+    `tol` map units; a part drawn against the others is reversed. The direction
+    of a joined run is the one most of its length was drawn in. Everything else
+    stays as given: parts that touch nothing, closed rings (for example two
+    carriageways), and places where three or more parts meet, because their
+    order cannot be told from the geometry. Runs follow the layer order of
+    their first part.
+
+    Returns (parts, info), info = dict(reordered, reversed, junctions,
+    gaps = [(end of part, start of next, distance)]) for the parts returned.
+    """
+    arr = [np.asarray(p, dtype=np.float64).reshape(-1, 2) for p in parts]
+    arr = [a for a in arr if len(a) >= 2 and np.any(a != a[0])]
+    n = len(arr)
+    node = _end_nodes([tuple(a[k]) for a in arr for k in (0, -1)], tol)
+    at = {}
+    for i in range(n):
+        if node[2 * i] != node[2 * i + 1]:          # a closed part joins nothing
+            at.setdefault(node[2 * i], []).append(2 * i)
+            at.setdefault(node[2 * i + 1], []).append(2 * i + 1)
+    # link[e] = the part end that meets end e (end 2i = start, 2i + 1 = end of part i)
+    link = {}
+    for ends in at.values():
+        if len(ends) == 2:
+            link[ends[0]], link[ends[1]] = ends[1], ends[0]
+
+    done = [False] * n
+    order = []                                      # (part, reversed)
+    for i in range(n):
+        if done[i]:
+            continue
+        # walk back to the free end of the run that holds part i
+        e, ring = 2 * i, False
+        while e in link:
+            e = link[e] ^ 1
+            if e == 2 * i:
+                ring = True
+                break
+        if ring:
+            order.append((i, False))
+            done[i] = True
+            continue
+        run = []
+        while True:
+            run.append((e // 2, bool(e & 1)))
+            if e ^ 1 not in link:
+                break
+            e = link[e ^ 1]
+        length = [float(np.hypot(*np.diff(arr[k], axis=0).T).sum()) for k, _ in run]
+        back = sum(w for w, (_, r) in zip(length, run) if r)
+        fwd = sum(length) - back
+        first_reversed = dict(run)[i]
+        if back > fwd or (back == fwd and first_reversed):
+            run = [(k, not r) for k, r in run[::-1]]
+        order += run
+        for k, _ in run:
+            done[k] = True
+
+    out = [arr[k][::-1] if r else arr[k] for k, r in order]
+    gaps = []
+    for a, b in zip(out[:-1], out[1:]):
+        d = float(np.hypot(*(b[0] - a[-1])))
+        if d > tol:
+            gaps.append((tuple(a[-1]), tuple(b[0]), d))
+    return out, {"reordered": [k for k, _ in order] != list(range(n)),
+                 "reversed": sum(1 for _, r in order if r),
+                 "junctions": sum(1 for v in at.values() if len(v) > 2),
+                 "gaps": gaps}
 
 
 class Alignment(object):
